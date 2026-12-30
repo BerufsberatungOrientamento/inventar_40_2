@@ -1,0 +1,4359 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario 40.2 — Gestione Inventario Standalone</title>
+  <meta name="description" content="Applicazione web standalone per la gestione completa dell'inventario 40.2: modifica inline di tutti i campi, gestione stanze, import/export Excel (.xlsx), CSV, JSON e stampa." />
+  <style>
+    /* ============================================================
+       DESIGN SYSTEM — Swiss/Italian Studio Office Aesthetic
+       Self-contained Vanilla CSS, zero external dependencies
+       ============================================================ */
+    :root {
+      --inv-bg: #f4f6f9;
+      --inv-surface: #ffffff;
+      --inv-surface-alt: #f8fafc;
+      --inv-surface-hover: #f1f5f9;
+      --inv-border: #e2e8f0;
+      --inv-border-strong: #cbd5e1;
+      --inv-text: #0f172a;
+      --inv-text-secondary: #475569;
+      --inv-text-muted: #64748b;
+      --inv-primary: #1d4ed8;
+      --inv-primary-hover: #1e40af;
+      --inv-primary-soft: #eff6ff;
+      --inv-primary-border: #bfdbfe;
+      --inv-success: #047857;
+      --inv-success-soft: #ecfdf5;
+      --inv-success-border: #a7f3d0;
+      --inv-info: #0369a1;
+      --inv-info-soft: #f0f9ff;
+      --inv-info-border: #bae6fd;
+      --inv-warn: #b45309;
+      --inv-warn-soft: #fffbeb;
+      --inv-warn-border: #fde68a;
+      --inv-danger: #be123c;
+      --inv-danger-soft: #fff1f2;
+      --inv-danger-border: #fecdd3;
+      --inv-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --inv-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --inv-shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+      --inv-radius-sm: 6px;
+      --inv-radius-md: 10px;
+      --inv-radius-lg: 14px;
+      --inv-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --inv-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="dark"],
+    html.dark:not([data-theme="light"]) {
+      --inv-bg: #0b1120;
+      --inv-surface: #131c2e;
+      --inv-surface-alt: #182338;
+      --inv-surface-hover: #1e2b45;
+      --inv-border: #26344e;
+      --inv-border-strong: #374a6d;
+      --inv-text: #f1f5f9;
+      --inv-text-secondary: #cbd5e1;
+      --inv-text-muted: #94a3b8;
+      --inv-primary: #3b82f6;
+      --inv-primary-hover: #60a5fa;
+      --inv-primary-soft: rgba(59, 130, 246, 0.14);
+      --inv-primary-border: rgba(59, 130, 246, 0.35);
+      --inv-success: #34d399;
+      --inv-success-soft: rgba(16, 185, 129, 0.14);
+      --inv-success-border: rgba(52, 211, 153, 0.3);
+      --inv-info: #38bdf8;
+      --inv-info-soft: rgba(14, 165, 233, 0.14);
+      --inv-info-border: rgba(56, 189, 248, 0.3);
+      --inv-warn: #fbbf24;
+      --inv-warn-soft: rgba(245, 158, 11, 0.14);
+      --inv-warn-border: rgba(251, 191, 36, 0.3);
+      --inv-danger: #fb7185;
+      --inv-danger-soft: rgba(244, 63, 94, 0.14);
+      --inv-danger-border: rgba(251, 113, 133, 0.3);
+      --inv-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --inv-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --inv-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--inv-bg);
+      color: var(--inv-text);
+      font-family: var(--inv-font);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    /* Layout Container */
+    .app-shell {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 16px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      padding: 14px 18px;
+      background: var(--inv-surface);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-lg);
+      box-shadow: var(--inv-shadow-xs);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--inv-primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--inv-text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .save-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--inv-success);
+      display: inline-block;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--inv-radius-sm);
+      border: 1px solid var(--inv-border);
+      background: var(--inv-surface);
+      color: var(--inv-text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--inv-surface-hover);
+      border-color: var(--inv-border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--inv-primary);
+      border-color: var(--inv-primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--inv-primary-hover);
+      border-color: var(--inv-primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--inv-danger);
+      border-color: var(--inv-danger-border);
+      background: var(--inv-danger-soft);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--inv-danger);
+      color: #fff;
+      border-color: var(--inv-danger);
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--inv-text-secondary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--inv-surface-hover);
+      color: var(--inv-text);
+      border-color: transparent;
+    }
+
+    .btn-icon {
+      width: 34px;
+      padding: 0;
+    }
+
+    .btn-sm {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .btn-sm.btn-icon {
+      width: 28px;
+      padding: 0;
+    }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--inv-surface-alt);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-toggle button {
+      border: none;
+      background: transparent;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 4px;
+      color: var(--inv-text-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .seg-toggle button.active {
+      background: var(--inv-surface);
+      color: var(--inv-text);
+      box-shadow: var(--inv-shadow-xs);
+    }
+
+    /* Dropdown Menu */
+    .dropdown {
+      position: relative;
+      display: inline-block;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 240px;
+      background: var(--inv-surface);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-md);
+      box-shadow: var(--inv-shadow-lg);
+      padding: 6px;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dropdown.open .dropdown-menu {
+      display: flex;
+    }
+
+    .dropdown-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--inv-text-muted);
+      padding: 6px 10px 4px;
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: var(--inv-text);
+      font-size: 13px;
+      text-align: left;
+      border-radius: var(--inv-radius-sm);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .dropdown-item:hover {
+      background: var(--inv-surface-hover);
+    }
+
+    .dropdown-item .meta {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--inv-text-muted);
+      font-family: var(--inv-mono);
+    }
+
+    .dropdown-item.danger {
+      color: var(--inv-danger);
+    }
+
+    .dropdown-item.danger:hover {
+      background: var(--inv-danger-soft);
+    }
+
+    .dropdown-sep {
+      height: 1px;
+      background: var(--inv-border);
+      margin: 4px 2px;
+    }
+
+    /* Compact KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--inv-surface);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-md);
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      box-shadow: var(--inv-shadow-xs);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .kpi-card.clickable {
+      cursor: pointer;
+    }
+
+    .kpi-card.clickable:hover {
+      border-color: var(--inv-primary-border);
+      transform: translateY(-1px);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--inv-text-muted);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      color: var(--inv-text);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--inv-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.warn { color: var(--inv-warn); }
+
+    /* Navigation Tabs + Toolbar */
+    .workspace-card {
+      background: var(--inv-surface);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-lg);
+      box-shadow: var(--inv-shadow-xs);
+      overflow: hidden;
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--inv-border);
+      background: var(--inv-surface-alt);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 13px;
+      border: none;
+      background: transparent;
+      color: var(--inv-text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.14s ease;
+    }
+
+    .tab-btn:hover { color: var(--inv-text); }
+
+    .tab-btn.active {
+      color: var(--inv-primary);
+    }
+
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--inv-primary);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--inv-border);
+      color: var(--inv-text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tab-btn.active .tab-count {
+      background: var(--inv-primary-soft);
+      color: var(--inv-primary);
+    }
+
+    .inline-hint {
+      font-size: 12px;
+      color: var(--inv-text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 0;
+    }
+
+    .kbd {
+      font-family: var(--inv-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--inv-border-strong);
+      background: var(--inv-surface);
+      color: var(--inv-text-secondary);
+    }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--inv-border);
+      background: var(--inv-surface);
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 260px;
+      min-width: 200px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--inv-text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 32px 0 33px;
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-sm);
+      background: var(--inv-surface-alt);
+      color: var(--inv-text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .search-input:focus {
+      background: var(--inv-surface);
+      border-color: var(--inv-primary);
+      box-shadow: 0 0 0 3px var(--inv-primary-soft);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      color: var(--inv-text-muted);
+      border-radius: 4px;
+      cursor: pointer;
+      display: none;
+      place-items: center;
+    }
+
+    .search-clear:hover {
+      background: var(--inv-surface-hover);
+      color: var(--inv-text);
+    }
+
+    .search-clear.visible { display: grid; }
+
+    .filter-select {
+      height: 34px;
+      padding: 0 28px 0 10px;
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-sm);
+      background: var(--inv-surface-alt);
+      color: var(--inv-text);
+      font-size: 13px;
+      cursor: pointer;
+      max-width: 190px;
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+
+    .filter-select:focus,
+    .filter-select:hover {
+      border-color: var(--inv-border-strong);
+      background: var(--inv-surface);
+    }
+
+    .filter-select.active-filter {
+      border-color: var(--inv-primary);
+      background: var(--inv-primary-soft);
+      color: var(--inv-primary);
+      font-weight: 600;
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--inv-border);
+      background: var(--inv-surface-alt);
+      color: var(--inv-text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.13s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--inv-border-strong);
+      color: var(--inv-text);
+    }
+
+    .chip.active {
+      background: var(--inv-primary);
+      border-color: var(--inv-primary);
+      color: #fff;
+    }
+
+    .chip.warn-chip.active {
+      background: var(--inv-warn);
+      border-color: var(--inv-warn);
+      color: #fff;
+    }
+
+    .chip-count {
+      font-size: 11px;
+      opacity: 0.78;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mobile-filter-toggle {
+      display: none;
+    }
+
+    .filter-dropdowns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Bulk Actions Bar */
+    .bulk-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--inv-primary-soft);
+      border-bottom: 1px solid var(--inv-primary-border);
+      color: var(--inv-text);
+      font-size: 13px;
+    }
+
+    .bulk-bar.visible { display: flex; }
+
+    .bulk-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      color: var(--inv-primary);
+    }
+
+    .bulk-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Spreadsheet Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.inv-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+
+    .inv-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--inv-surface-alt);
+      border-bottom: 1px solid var(--inv-border-strong);
+      color: var(--inv-text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      padding: 9px 10px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .inv-table th.sortable {
+      cursor: pointer;
+    }
+
+    .inv-table th.sortable:hover {
+      background: var(--inv-surface-hover);
+      color: var(--inv-text);
+    }
+
+    .th-inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .th-sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--inv-text-muted);
+    }
+
+    .sort-arrow {
+      font-size: 11px;
+      opacity: 0.35;
+      transition: opacity 0.12s ease;
+    }
+
+    .inv-table th.sorted .sort-arrow {
+      opacity: 1;
+      color: var(--inv-primary);
+    }
+
+    .inv-table th.num,
+    .inv-table td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inv-table th.col-check,
+    .inv-table td.col-check {
+      width: 38px;
+      text-align: center;
+      padding-left: 12px;
+      padding-right: 6px;
+    }
+
+    .inv-table th.col-actions,
+    .inv-table td.col-actions {
+      width: 96px;
+      text-align: right;
+      padding-right: 12px;
+      white-space: nowrap;
+    }
+
+    .inv-table tbody tr {
+      background: var(--inv-surface);
+      transition: background 0.1s ease;
+    }
+
+    .inv-table tbody tr:hover {
+      background: var(--inv-surface-hover);
+    }
+
+    .inv-table tbody tr.selected {
+      background: var(--inv-primary-soft);
+    }
+
+    .inv-table tbody td {
+      border-bottom: 1px solid var(--inv-border);
+      padding: 6px 10px;
+      vertical-align: middle;
+      color: var(--inv-text);
+    }
+
+    .inv-table tbody td.editable {
+      cursor: text;
+      position: relative;
+      border-radius: 0;
+    }
+
+    .inv-table tbody td.editable:hover {
+      outline: 1px solid var(--inv-primary-border);
+      outline-offset: -1px;
+    }
+
+    .inv-table tbody td.editing {
+      padding: 2px 4px;
+      outline: 2px solid var(--inv-primary);
+      outline-offset: -2px;
+      background: var(--inv-surface);
+      z-index: 5;
+    }
+
+    .cell-editor {
+      width: 100%;
+      min-width: 72px;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--inv-text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 4px 6px;
+      margin: 0;
+      display: block;
+    }
+
+    textarea.cell-editor {
+      min-width: 240px;
+      min-height: 54px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+
+    .cell-text-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      max-width: 340px;
+      min-width: 180px;
+    }
+
+    .cell-muted {
+      color: var(--inv-text-muted);
+      font-style: italic;
+      font-size: 12px;
+    }
+
+    .cell-mono {
+      font-family: var(--inv-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell-id {
+      font-family: var(--inv-mono);
+      font-size: 11px;
+      color: var(--inv-text-muted);
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--inv-surface-alt);
+      border: 1px solid var(--inv-border);
+      font-weight: 600;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-sehr-gut {
+      background: var(--inv-success-soft);
+      color: var(--inv-success);
+      border-color: var(--inv-success-border);
+    }
+
+    .status-gut {
+      background: var(--inv-info-soft);
+      color: var(--inv-info);
+      border-color: var(--inv-info-border);
+    }
+
+    .status-warn {
+      background: var(--inv-warn-soft);
+      color: var(--inv-warn);
+      border-color: var(--inv-warn-border);
+    }
+
+    .status-danger {
+      background: var(--inv-danger-soft);
+      color: var(--inv-danger);
+      border-color: var(--inv-danger-border);
+    }
+
+    .status-neutral {
+      background: var(--inv-surface-alt);
+      color: var(--inv-text-secondary);
+      border-color: var(--inv-border);
+    }
+
+    .price-missing {
+      color: var(--inv-warn);
+      font-weight: 600;
+      font-size: 12px;
+      background: var(--inv-warn-soft);
+      border: 1px solid var(--inv-warn-border);
+      padding: 1px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .comment-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--inv-warn);
+      background: var(--inv-warn-soft);
+      border: 1px solid var(--inv-warn-border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .dup-flag {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      color: var(--inv-danger);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0.78;
+      transition: opacity 0.12s ease;
+    }
+
+    tr:hover .row-actions { opacity: 1; }
+
+    /* Table Footer */
+    .table-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--inv-surface-alt);
+      border-top: 1px solid var(--inv-border);
+      font-size: 12px;
+      color: var(--inv-text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--inv-text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty-state h3 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--inv-text);
+    }
+
+    /* Rooms View */
+    .rooms-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .room-card {
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-md);
+      background: var(--inv-surface);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .room-card:hover {
+      border-color: var(--inv-border-strong);
+      box-shadow: var(--inv-shadow-sm);
+    }
+
+    .room-card-head {
+      padding: 12px 14px;
+      background: var(--inv-surface-alt);
+      border-bottom: 1px solid var(--inv-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .room-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .room-card-meta {
+      text-align: right;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .room-card-total {
+      font-weight: 700;
+      color: var(--inv-text);
+      font-size: 14px;
+    }
+
+    .room-card-count {
+      color: var(--inv-text-muted);
+    }
+
+    .room-items {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .room-item {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--inv-border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .room-item:last-child { border-bottom: none; }
+
+    .room-item:hover { background: var(--inv-surface-hover); }
+
+    .room-item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .room-item-desc {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--inv-text);
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .room-item-sub {
+      font-size: 12px;
+      color: var(--inv-text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .room-item-price {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--inv-text-secondary);
+    }
+
+    .room-card-foot {
+      padding: 8px 14px;
+      background: var(--inv-surface-alt);
+      border-top: 1px solid var(--inv-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Summary View */
+    .summary-grid {
+      padding: 18px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .summary-panel {
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-md);
+      background: var(--inv-surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .summary-panel.full {
+      grid-column: 1 / -1;
+    }
+
+    .summary-panel h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(84px, 140px) 1fr auto;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 3px 6px;
+      margin: 0 -6px;
+      border-radius: 6px;
+      transition: background 0.12s ease;
+    }
+
+    .bar-row:hover {
+      background: var(--inv-surface-hover);
+    }
+
+    .bar-label {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--inv-text);
+    }
+
+    .bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--inv-surface-alt);
+      border: 1px solid var(--inv-border);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--inv-primary);
+      transition: width 0.3s ease;
+    }
+
+    .bar-fill.success { background: var(--inv-success); }
+    .bar-fill.info { background: var(--inv-info); }
+    .bar-fill.warn { background: var(--inv-warn); }
+
+    .bar-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--inv-text-secondary);
+      white-space: nowrap;
+      text-align: right;
+      min-width: 110px;
+    }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .audit-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--inv-radius-sm);
+      border: 1px solid var(--inv-warn-border);
+      background: var(--inv-warn-soft);
+      font-size: 13px;
+    }
+
+    .audit-item.danger {
+      border-color: var(--inv-danger-border);
+      background: var(--inv-danger-soft);
+    }
+
+    .audit-item.ok {
+      border-color: var(--inv-success-border);
+      background: var(--inv-success-soft);
+    }
+
+    /* Slide-over Drawer */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(500px, 100vw);
+      background: var(--inv-surface);
+      border-left: 1px solid var(--inv-border);
+      box-shadow: var(--inv-shadow-lg);
+      z-index: 110;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--inv-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--inv-border);
+      background: var(--inv-surface-alt);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--inv-text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field label .field-orig {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--inv-text-muted);
+      font-family: var(--inv-mono);
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-sm);
+      background: var(--inv-surface-alt);
+      color: var(--inv-text);
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      background: var(--inv-surface);
+      border-color: var(--inv-primary);
+      box-shadow: 0 0 0 3px var(--inv-primary-soft);
+    }
+
+    .textarea {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.4;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+    }
+
+    .field-warning {
+      font-size: 12px;
+      color: var(--inv-danger);
+      display: none;
+    }
+
+    .field-warning.visible { display: block; }
+
+    /* Modal */
+    .modal-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-wrap.open { display: flex; }
+
+    .modal {
+      width: min(640px, 100%);
+      max-height: 88vh;
+      background: var(--inv-surface);
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-lg);
+      box-shadow: var(--inv-shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--inv-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--inv-border);
+      background: var(--inv-surface-alt);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .field-row-card {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid var(--inv-border);
+      border-radius: var(--inv-radius-sm);
+      background: var(--inv-surface-alt);
+    }
+
+    .field-row-card .key-tag {
+      font-family: var(--inv-mono);
+      font-size: 11px;
+      color: var(--inv-text-muted);
+    }
+
+    .add-field-box {
+      border: 1px dashed var(--inv-border-strong);
+      border-radius: var(--inv-radius-md);
+      padding: 14px;
+      background: var(--inv-surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Toasts */
+    .toast-host {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--inv-text);
+      color: var(--inv-surface);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--inv-shadow-lg);
+      animation: toastIn 0.2s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Print Header (hidden on screen) */
+    .print-header { display: none; }
+
+    /* View Visibility */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .summary-grid { grid-template-columns: 1fr; }
+      .inline-hint { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell { padding: 10px 10px 36px; gap: 10px; }
+      .app-header { padding: 12px; }
+      .kpi-value { font-size: 19px; }
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .field-row-card { grid-template-columns: auto 1fr; }
+      .field-row-card .field-extra-actions { grid-column: 1 / -1; justify-self: end; }
+      .mobile-filter-toggle { display: inline-flex; }
+      .filter-dropdowns.mobile-collapsed { display: none; }
+      .filter-dropdowns { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+      .filter-select { max-width: none; flex: 1 1 44%; }
+      .bar-row { grid-template-columns: 92px 1fr auto; }
+      .bar-val { min-width: 82px; font-size: 11px; }
+      .rooms-grid { grid-template-columns: 1fr; padding: 12px; }
+      .summary-grid { padding: 12px; }
+    }
+
+    /* Print Styles */
+    @media print {
+      @page { size: landscape; margin: 12mm; }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10px !important;
+      }
+      .app-shell { padding: 0 !important; max-width: none !important; gap: 8px !important; }
+      .app-header, .kpi-grid, .tabs-bar, .toolbar, .bulk-bar, .col-check, .col-actions,
+      .overlay, .drawer, .modal-wrap, .toast-host, .room-card-foot { display: none !important; }
+      .workspace-card { border: none !important; box-shadow: none !important; }
+      .print-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: baseline;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+      }
+      .print-header h1 { margin: 0; font-size: 16px; }
+      .print-header span { font-size: 11px; color: #334155; }
+      .view-panel { display: none !important; }
+      #panel-table { display: block !important; }
+      .table-wrap { overflow: visible !important; }
+      .inv-table { font-size: 9.5px !important; border-collapse: collapse !important; }
+      .inv-table th, .inv-table td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 4px 6px !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+      .inv-table thead th {
+        background: #f1f5f9 !important;
+        position: static !important;
+      }
+      .cell-text-clamp { -webkit-line-clamp: unset !important; max-width: none !important; }
+      .room-pill, .status-badge, .comment-flag, .price-missing {
+        border: none !important;
+        background: transparent !important;
+        color: #000 !important;
+        padding: 0 !important;
+      }
+      .status-dot { display: none !important; }
+      .table-footer { border-top: 2px solid #0f172a !important; background: #fff !important; padding: 6px 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Print-only Header -->
+    <div class="print-header">
+      <h1 id="print-title">Inventario 40.2</h1>
+      <span id="print-meta"></span>
+    </div>
+
+    <!-- Top Application Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+            <path d="m3.3 7 8.7 5 8.7-5"/>
+            <path d="M12 22V12"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="app-title">Inventario 40.2</h1>
+          <div class="brand-subtitle">
+            <span class="save-dot" id="save-dot"></span>
+            <span id="save-status">Pronto</span>
+            <span>•</span>
+            <span id="source-file-label">Inventar_40_2_1_2.xlsx</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="seg-toggle" role="group" aria-label="Lingua">
+          <button type="button" id="lang-it" class="active">IT</button>
+          <button type="button" id="lang-de">DE</button>
+        </div>
+
+        <button type="button" class="btn btn-icon" id="btn-theme" title="Tema chiaro / scuro" aria-label="Cambia tema">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="theme-icon">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="btn-undo" disabled title="Annulla (Ctrl+Z)" aria-label="Annulla">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-redo" disabled title="Ripeti (Ctrl+Y)" aria-label="Ripeti">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+
+        <button type="button" class="btn" id="btn-fields">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+          <span data-i18n="btnFields">Campi</span>
+        </button>
+
+        <div class="dropdown" id="data-dropdown">
+          <button type="button" class="btn" id="btn-data-menu" aria-haspopup="menu" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="btnData">Importa / Esporta</span>
+          </button>
+          <div class="dropdown-menu" role="menu">
+            <div class="dropdown-label" data-i18n="grpExport">Esporta</div>
+            <button type="button" class="dropdown-item" id="act-export-xlsx">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span data-i18n="expXlsx">Esporta Excel (.xlsx)</span>
+              <span class="meta">XLSX</span>
+            </button>
+            <button type="button" class="dropdown-item" id="act-export-csv">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              <span data-i18n="expCsv">Esporta CSV (Excel IT/DE)</span>
+              <span class="meta">CSV</span>
+            </button>
+            <button type="button" class="dropdown-item" id="act-export-json">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <span data-i18n="expJson">Backup JSON completo</span>
+              <span class="meta">JSON</span>
+            </button>
+            <button type="button" class="dropdown-item" id="act-export-html">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span data-i18n="expHtml">Salva copia HTML con i dati</span>
+              <span class="meta">HTML</span>
+            </button>
+            <button type="button" class="dropdown-item" id="act-print">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span data-i18n="expPrint">Stampa / Salva PDF</span>
+              <span class="meta">PDF</span>
+            </button>
+            <div class="dropdown-sep"></div>
+            <div class="dropdown-label" data-i18n="grpImport">Importa</div>
+            <button type="button" class="dropdown-item" id="act-import-file">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              <span data-i18n="impFile">Importa .xlsx / .csv / .json</span>
+            </button>
+            <div class="dropdown-sep"></div>
+            <button type="button" class="dropdown-item danger" id="act-reset-original">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span data-i18n="resetOrig">Ripristina Excel originale</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btn-new-item">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span data-i18n="btnNew">Nuovo articolo</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden File Input for Import -->
+    <input type="file" id="import-input" accept=".xlsx,.csv,.json" hidden />
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Indicatori inventario">
+      <div class="kpi-card clickable" id="kpi-total-card" title="Mostra tutti gli articoli">
+        <div class="kpi-label">
+          <span data-i18n="kpiItems">Articoli totali</span>
+        </div>
+        <div class="kpi-value" id="kpi-items">0</div>
+        <div class="kpi-sub" id="kpi-items-sub"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span data-i18n="kpiValue">Valore totale</span>
+        </div>
+        <div class="kpi-value" id="kpi-value">0,00 €</div>
+        <div class="kpi-sub" id="kpi-value-sub"></div>
+      </div>
+      <div class="kpi-card clickable" id="kpi-rooms-card" title="Vai alla vista Per stanza">
+        <div class="kpi-label">
+          <span data-i18n="kpiRooms">Stanze</span>
+        </div>
+        <div class="kpi-value" id="kpi-rooms">0</div>
+        <div class="kpi-sub" id="kpi-rooms-sub"></div>
+      </div>
+      <div class="kpi-card clickable" id="kpi-alerts-card" title="Filtra articoli da verificare">
+        <div class="kpi-label">
+          <span data-i18n="kpiAlerts">Da verificare</span>
+        </div>
+        <div class="kpi-value warn" id="kpi-alerts">0</div>
+        <div class="kpi-sub" id="kpi-alerts-sub"></div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace-card">
+      <!-- Tabs -->
+      <div class="tabs-bar">
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="table" id="tab-table">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
+            <span data-i18n="tabTable">Tabella</span>
+            <span class="tab-count" id="tab-count-table">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rooms" id="tab-rooms">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
+            <span data-i18n="tabRooms">Per stanza</span>
+            <span class="tab-count" id="tab-count-rooms">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="summary" id="tab-summary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>
+            <span data-i18n="tabSummary">Riepilogo</span>
+          </button>
+        </nav>
+        <div class="inline-hint" id="inline-hint">
+          <span data-i18n="hintClick">Clicca qualsiasi cella per modificare</span>
+          <span class="kbd">Tab</span>
+          <span class="kbd">Enter</span>
+          <span class="kbd">/</span>
+        </div>
+      </div>
+
+      <!-- Filter Toolbar (shown for Table & Rooms) -->
+      <div class="toolbar" id="filter-toolbar">
+        <div class="toolbar-row">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="search-input" class="search-input" placeholder="Cerca in tutti i campi (n. inventario, descrizione, stanza, produttore…)" autocomplete="off" />
+            <button type="button" class="search-clear" id="search-clear" aria-label="Pulisci ricerca">×</button>
+          </div>
+
+          <button type="button" class="btn mobile-filter-toggle" id="btn-mobile-filters">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span data-i18n="btnFilters">Filtri</span>
+          </button>
+
+          <div class="filter-dropdowns mobile-collapsed" id="filter-dropdowns">
+            <select id="filter-room" class="filter-select" aria-label="Filtra per stanza"></select>
+            <select id="filter-condition" class="filter-select" aria-label="Filtra per stato"></select>
+            <select id="filter-manufacturer" class="filter-select" aria-label="Filtra per produttore"></select>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-filters" style="display:none;" data-i18n="btnClearFilters">Azzera filtri</button>
+          </div>
+        </div>
+        <div class="chips-row" id="quick-chips"></div>
+      </div>
+
+      <!-- Bulk Actions Bar -->
+      <div class="bulk-bar" id="bulk-bar">
+        <div class="bulk-left">
+          <span id="bulk-count">0 selezionati</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="bulk-deselect" data-i18n="btnDeselect">Deseleziona</button>
+        </div>
+        <div class="bulk-actions">
+          <select id="bulk-room-select" class="filter-select" style="height:28px;font-size:12px;" aria-label="Sposta selezionati in stanza"></select>
+          <button type="button" class="btn btn-sm" id="bulk-move-room" data-i18n="btnMoveRoom">Sposta</button>
+          <select id="bulk-cond-select" class="filter-select" style="height:28px;font-size:12px;" aria-label="Cambia stato selezionati"></select>
+          <button type="button" class="btn btn-sm" id="bulk-set-cond" data-i18n="btnSetCond">Applica stato</button>
+          <button type="button" class="btn btn-sm" id="bulk-export-xlsx" data-i18n="btnExportSel">Esporta XLSX</button>
+          <button type="button" class="btn btn-sm btn-danger" id="bulk-delete" data-i18n="btnDeleteSel">Elimina</button>
+        </div>
+      </div>
+
+      <!-- View 1: Editable Table -->
+      <section class="view-panel active" id="panel-table" role="tabpanel">
+        <div class="table-wrap">
+          <table class="inv-table" id="inv-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="table-empty" style="display:none;">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <h3 data-i18n="emptyTitle">Nessun articolo corrisponde ai filtri</h3>
+          <button type="button" class="btn btn-sm" id="empty-reset-btn" data-i18n="btnClearFilters">Azzera filtri</button>
+        </div>
+        <div class="table-footer" id="table-footer"></div>
+      </section>
+
+      <!-- View 2: Grouped by Room -->
+      <section class="view-panel" id="panel-rooms" role="tabpanel">
+        <div class="rooms-grid" id="rooms-grid"></div>
+        <div class="empty-state" id="rooms-empty" style="display:none;">
+          <h3 data-i18n="emptyTitle">Nessun articolo corrisponde ai filtri</h3>
+          <button type="button" class="btn btn-sm" id="rooms-reset-btn" data-i18n="btnClearFilters">Azzera filtri</button>
+        </div>
+      </section>
+
+      <!-- View 3: Summary & Audit -->
+      <section class="view-panel" id="panel-summary" role="tabpanel">
+        <div class="summary-grid" id="summary-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-Over Detail / Edit Drawer -->
+  <div class="overlay" id="drawer-overlay"></div>
+  <aside class="drawer" id="item-drawer" aria-hidden="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <h2 id="drawer-title">Modifica articolo</h2>
+      <button type="button" class="btn btn-ghost btn-icon" id="drawer-close" aria-label="Chiudi">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form class="drawer-body" id="item-form" autocomplete="off">
+      <!-- Dynamically populated with ALL fields including custom fields -->
+    </form>
+    <div class="drawer-foot">
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-danger btn-sm" id="drawer-delete" data-i18n="btnDelete">Elimina</button>
+        <button type="button" class="btn btn-sm" id="drawer-duplicate" data-i18n="btnDuplicate">Duplica</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn" id="drawer-cancel" data-i18n="btnCancel">Annulla</button>
+        <button type="submit" form="item-form" class="btn btn-primary" id="drawer-save" data-i18n="btnSave">Salva</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Fields / Columns Manager Modal -->
+  <div class="overlay" id="modal-overlay"></div>
+  <div class="modal-wrap" id="fields-modal" aria-hidden="true" role="dialog" aria-labelledby="fields-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="fields-modal-title" data-i18n="fieldsModalTitle">Gestione campi e colonne</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="fields-close" aria-label="Chiudi">×</button>
+      </div>
+      <div class="modal-body" id="fields-modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" id="fields-done" data-i18n="btnDone">Fatto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Preview Modal -->
+  <div class="modal-wrap" id="import-modal" aria-hidden="true" role="dialog" aria-labelledby="import-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="import-modal-title" data-i18n="importModalTitle">Importa dati</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="import-close" aria-label="Chiudi">×</button>
+      </div>
+      <div class="modal-body" id="import-modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="import-cancel" data-i18n="btnCancel">Annulla</button>
+        <button type="button" class="btn" id="import-merge" data-i18n="btnImportMerge">Unisci / Aggiorna</button>
+        <button type="button" class="btn btn-primary" id="import-replace" data-i18n="btnImportReplace">Sostituisci tutto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-wrap" id="confirm-modal" aria-hidden="true" role="dialog">
+    <div class="modal" style="width:min(420px,100%);">
+      <div class="modal-head">
+        <h2 id="confirm-title">Conferma</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="confirm-close" aria-label="Chiudi">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="margin:0;color:var(--inv-text-secondary);"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="confirm-cancel" data-i18n="btnCancel">Annulla</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Datalists for Autocomplete -->
+  <datalist id="dl-rooms"></datalist>
+  <datalist id="dl-conditions"></datalist>
+  <datalist id="dl-manufacturers"></datalist>
+
+  <!-- Toast Host -->
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <!-- Embedded Snapshot Data (updated automatically on "Salva copia HTML") -->
+  <script id="initial-data" type="application/json">
+{
+  "sheetName": "40.2",
+  "sourceFile": "Inventar_40_2_1_2.xlsx",
+  "embeddedAt": "2026-12-30T12:50:00Z",
+  "lang": "it",
+  "schema": [
+    { "key": "Zimmer", "labelIT": "Stanza", "labelDE": "Zimmer", "type": "text", "visible": true, "core": true, "list": "rooms" },
+    { "key": "Inventar", "labelIT": "N. Inventario", "labelDE": "Inventar", "type": "text", "visible": true, "core": true },
+    { "key": "Beschreibung", "labelIT": "Descrizione", "labelDE": "Beschreibung", "type": "textarea", "visible": true, "core": true },
+    { "key": "Modell", "labelIT": "Modello", "labelDE": "Modell", "type": "text", "visible": true, "core": true },
+    { "key": "Hersteller", "labelIT": "Produttore / Artista", "labelDE": "Hersteller", "type": "text", "visible": true, "core": true, "list": "manufacturers" },
+    { "key": "Zustand", "labelIT": "Stato", "labelDE": "Zustand", "type": "text", "visible": true, "core": true, "list": "conditions" },
+    { "key": "Preis", "labelIT": "Prezzo (€)", "labelDE": "Preis (€)", "type": "currency", "visible": true, "core": true },
+    { "key": "Kommentar", "labelIT": "Note", "labelDE": "Kommentar", "type": "textarea", "visible": true, "core": true },
+    { "key": "__PowerAppsId__", "labelIT": "ID PowerApps", "labelDE": "__PowerAppsId__", "type": "uuid", "visible": false, "core": true }
+  ],
+  "items": [
+    {"Zimmer": "408", "Inventar": "104983", "Beschreibung": "Sitzungstisch", "Modell": "Mood 120cm", "Hersteller": "Uniform", "Zustand": "Gut", "Preis": 1279.78, "Kommentar": "", "__PowerAppsId__": "85237cd8-b3ae-4a9f-ad8e-9fd3bd31dd1d"},
+    {"Zimmer": "405", "Inventar": "14211", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 554.89, "Kommentar": "", "__PowerAppsId__": "44990399-7276-4ed5-bfc8-6a1a0a51b8ba"},
+    {"Zimmer": "404", "Inventar": "14834", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 554.89, "Kommentar": "", "__PowerAppsId__": "64546653-8f61-43c9-9087-a6d9e4a0cfb4"},
+    {"Zimmer": "405", "Inventar": "14836", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 554.89, "Kommentar": "", "__PowerAppsId__": "98beaffa-2ecb-4c08-a2ca-2a6ee896cbef"},
+    {"Zimmer": "406", "Inventar": "14838", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 554.89, "Kommentar": "", "__PowerAppsId__": "f60d040c-98a9-4b4d-ac08-4221b32f531b"},
+    {"Zimmer": "408", "Inventar": "14840", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 554.89, "Kommentar": "", "__PowerAppsId__": "dea4be78-5786-4346-b821-e7f777281b9e"},
+    {"Zimmer": "409", "Inventar": "14842", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "498b195a-e503-4832-832d-4909a6c9c2d9"},
+    {"Zimmer": "409", "Inventar": "14843", "Beschreibung": "Sitzungstisch", "Modell": "Synthesis 120 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 475.99, "Kommentar": "", "__PowerAppsId__": "98b3bb0f-add0-4585-ad9e-154f254c3aa4"},
+    {"Zimmer": "410", "Inventar": "14845", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 140x80x72 neigbar", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 558.02, "Kommentar": "", "__PowerAppsId__": "3e12f8b5-cd7b-4a6f-acd2-904ec7d98cb9"},
+    {"Zimmer": "410", "Inventar": "14846", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 502.28, "Kommentar": "", "__PowerAppsId__": "d406593a-339f-441a-8f41-0bff79293a5b"},
+    {"Zimmer": "410", "Inventar": "14847", "Beschreibung": "Sitzungstisch", "Modell": "Synthesis 120 rund", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 475.99, "Kommentar": "", "__PowerAppsId__": "82302e13-4e7f-4c4b-9e7d-78ecae14b785"},
+    {"Zimmer": "411", "Inventar": "14849", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 neigbar", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "5a107e86-9cdc-40c4-b799-b870a797c39f"},
+    {"Zimmer": "411", "Inventar": "14850", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 neigbar", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "af96d1db-61fb-4c3b-80bf-b9c913bc7814"},
+    {"Zimmer": "412", "Inventar": "14853", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "bcc355f3-c535-4c38-a8ce-e05438b50efe"},
+    {"Zimmer": "412", "Inventar": "14854", "Beschreibung": "Sitzungstisch", "Modell": "Synthesis 120 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 475.99, "Kommentar": "", "__PowerAppsId__": "e84b0133-3ac2-4e15-bb7b-609429b25405"},
+    {"Zimmer": "401", "Inventar": "14866", "Beschreibung": "Projektionsleinwand", "Modell": "200x200", "Hersteller": "Rollfix Pestalozzi", "Zustand": "Gut", "Preis": 404.4, "Kommentar": "", "__PowerAppsId__": "62a30c71-31d3-4cde-a464-68ca7c351464"},
+    {"Zimmer": "401", "Inventar": "14867", "Beschreibung": "Eingebauter Schrank", "Modell": "3,65x3,65x60-50", "Hersteller": "", "Zustand": "Gut", "Preis": 3195.84, "Kommentar": "", "__PowerAppsId__": "93baf888-2252-4587-bb13-49a2dd57ece0"},
+    {"Zimmer": "401", "Inventar": "14868", "Beschreibung": "Tisch EDV Arbeitsplatz", "Modell": "mit Tastaturzug", "Hersteller": "", "Zustand": "Gut", "Preis": 583.85, "Kommentar": "", "__PowerAppsId__": "9cc83f55-4296-4ed2-ac2f-67baa08a3727"},
+    {"Zimmer": "Archiv", "Inventar": "14892", "Beschreibung": "Testgerät", "Modell": "Berufe Rondell", "Hersteller": "", "Zustand": "Gut", "Preis": 819.36, "Kommentar": "", "__PowerAppsId__": "5e80dfe4-ee3f-4fb5-b244-92411e0ca81d"},
+    {"Zimmer": "404", "Inventar": "152850", "Beschreibung": "Kunstwerk, Flug (1-5), 5-teilig, 1999, Gemälde, Aquarell auf Papier, gerahmt", "Modell": "22x38 cm 5-teilig", "Hersteller": "Saskia Saurer", "Zustand": "Sehr gut", "Preis": 250.0, "Kommentar": "", "__PowerAppsId__": "15bd8722-38b5-4edc-a731-ae2189933d06"},
+    {"Zimmer": "404", "Inventar": "152851", "Beschreibung": "Kunstwerk, Flug (1-5), 5-teilig, 1999, Gemälde, Aquarell auf Papier, gerahmt", "Modell": "22x38 cm 5-teilig", "Hersteller": "Saskia Saurer", "Zustand": "Sehr gut", "Preis": 250.0, "Kommentar": "", "__PowerAppsId__": "b5b1c97c-2499-4484-9606-7f1e2cf726a5"},
+    {"Zimmer": "404", "Inventar": "152852", "Beschreibung": "Kunstwerk, Flug (1-5), 5-teilig, 1999, Gemälde, Aquarell auf Papier, gerahmt", "Modell": "22x38 cm 5-teilig", "Hersteller": "Saskia Saurer", "Zustand": "Sehr gut", "Preis": 250.0, "Kommentar": "", "__PowerAppsId__": "202905c6-9259-4108-8fe3-be16588b8257"},
+    {"Zimmer": "404", "Inventar": "152853", "Beschreibung": "Kunstwerk, Flug (1-5), 5-teilig, 1999, Gemälde, Aquarell auf Papier, gerahmt", "Modell": "22x38 cm 5-teilig", "Hersteller": "Saskia Saurer", "Zustand": "Sehr gut", "Preis": 250.0, "Kommentar": "", "__PowerAppsId__": "710e3da2-8d28-466d-9d01-a8aca388406e"},
+    {"Zimmer": "404", "Inventar": "152854", "Beschreibung": "Kunstwerk, Flug (1-5), 5-teilig, 1999, Gemälde, Aquarell auf Papier, gerahmt", "Modell": "22x38 cm 5-teilig", "Hersteller": "Saskia Saurer", "Zustand": "Sehr gut", "Preis": 250.0, "Kommentar": "", "__PowerAppsId__": "ff3db4a6-e84a-421e-bed4-4fa1fd12c83c"},
+    {"Zimmer": "402", "Inventar": "171153", "Beschreibung": "Drehsessel", "Modell": "Ona Work", "Hersteller": "Kusch & Co", "Zustand": "Gut", "Preis": 468.0, "Kommentar": "", "__PowerAppsId__": "cfb46a7b-b21c-428a-96e3-4e3449ba4ad8"},
+    {"Zimmer": "402", "Inventar": "171154", "Beschreibung": "Drehsessel", "Modell": "Ona Work", "Hersteller": "Kusch & Co", "Zustand": "Gut", "Preis": 468.0, "Kommentar": "Etikett fehlt", "__PowerAppsId__": "9b3217ee-667a-4d87-8a74-ac8abb3cce4a"},
+    {"Zimmer": "410", "Inventar": "209088", "Beschreibung": "Drehsessel", "Modell": "Linea Grau", "Hersteller": "Viasit", "Zustand": "Gut", "Preis": 471.6, "Kommentar": "", "__PowerAppsId__": "c4655ff9-8402-4e3b-8d6d-8b76214123d1"},
+    {"Zimmer": "401", "Inventar": "218093", "Beschreibung": "Videobeam", "Modell": "H5350 WXGA", "Hersteller": "Acer", "Zustand": "Gut", "Preis": 1371.6, "Kommentar": "", "__PowerAppsId__": "558b5e4f-5b5f-4f53-886a-c230583a1cac"},
+    {"Zimmer": "410", "Inventar": "219524", "Beschreibung": "Kunstgegenstand", "Modell": "Petticote Lane 100x100", "Hersteller": "Rainer Josef", "Zustand": "Gut", "Preis": 2400.0, "Kommentar": "", "__PowerAppsId__": "229c9c1d-0cdf-44d5-9f06-b1c96d5547b3"},
+    {"Zimmer": "Archiv", "Inventar": "242141", "Beschreibung": "Kopiermaterial Film, LAV056", "Modell": "Bildung Aktuell", "Hersteller": "", "Zustand": "Gut", "Preis": 6222.0, "Kommentar": "", "__PowerAppsId__": "cf3aa2dd-7e2e-4945-8c58-aded183c746c"},
+    {"Zimmer": "410", "Inventar": "244294", "Beschreibung": "Kunstgegenstand", "Modell": "Arkadien I 2 Fotos", "Hersteller": "Hopfgartner Irene", "Zustand": "Gut", "Preis": 2000.0, "Kommentar": "", "__PowerAppsId__": "4d0f2058-6f74-4ef0-9c55-f31e5fa73c7a"},
+    {"Zimmer": "403", "Inventar": "248856", "Beschreibung": "Kunstwerk, Carmen Müller, 2007, Farbfotografie auf Alu-Dibond, 37x130 cm", "Modell": "37x130 cm", "Hersteller": "Carmen Müller", "Zustand": "Sehr gut", "Preis": 1872.0, "Kommentar": "", "__PowerAppsId__": "a082d66d-5258-41dc-ad1b-fb31228ad5b8"},
+    {"Zimmer": "Gang", "Inventar": "258799", "Beschreibung": "Aktevernichter, FB/Mod. AN/5 Nr 217962 vom  12/08/2020, SN C60051140", "Modell": "Securio B34", "Hersteller": "HSM", "Zustand": "Sehr gut", "Preis": 745.42, "Kommentar": "", "__PowerAppsId__": "dae4da0a-eeb2-4927-85a7-76276de4a7ca"},
+    {"Zimmer": "410", "Inventar": "259206", "Beschreibung": "Personal Computer Tragbar, Matricola 5CD01372ZB Prot. Nr. 26/11/2020, Code 40954016", "Modell": "PROBOOK 440 G7", "Hersteller": "HP", "Zustand": "Sehr gut", "Preis": 959.21, "Kommentar": "", "__PowerAppsId__": "43c999d2-b637-438e-922d-42e65e49e299"},
+    {"Zimmer": "410", "Inventar": "4370002", "Beschreibung": "Kunstgegenstand", "Modell": "Mutter mit Kind Holzschnitt", "Hersteller": "Gschwendt H", "Zustand": "Gut", "Preis": 400.0, "Kommentar": "", "__PowerAppsId__": "f8be3c97-998b-477a-b595-fbcdf00130c1"},
+    {"Zimmer": "403", "Inventar": "44715", "Beschreibung": "Aktenschrank", "Modell": "1,60x0,45x2,40", "Hersteller": "Citterio", "Zustand": "Gut", "Preis": 852.43, "Kommentar": "", "__PowerAppsId__": "1732f1e0-f6b8-45f5-871d-49c6005665e5"},
+    {"Zimmer": "407", "Inventar": "45917", "Beschreibung": "Sitzungstisch", "Modell": "120", "Hersteller": "", "Zustand": "Gut", "Preis": 888.69, "Kommentar": "", "__PowerAppsId__": "7940b8bb-97c0-48c7-aa61-50c3c9a7363f"},
+    {"Zimmer": "111", "Inventar": "46301", "Beschreibung": "Schrank gewöhnlich", "Modell": "138x60x262", "Hersteller": "", "Zustand": "Gut", "Preis": null, "Kommentar": "", "__PowerAppsId__": "a1a4a427-2377-4d2e-a869-644e3d0df41f"},
+    {"Zimmer": "412", "Inventar": "50011404", "Beschreibung": "Kunstwerk, Unnützliche Gegenstände, 1965, Gemälde, Tempera, Pastell auf Papier", "Modell": "59x41 cm", "Hersteller": "Josef Kienlechner", "Zustand": "Sehr gut", "Preis": 2500.0, "Kommentar": "", "__PowerAppsId__": "b27ca4d0-a825-4dde-baed-67f42919d41f"},
+    {"Zimmer": "414", "Inventar": "50377510", "Beschreibung": "Kunstwerk, Blütenstaub, 1984, Materialbild, Holz, gerahmt", "Modell": "79x102 cm", "Hersteller": "Amadeus Botolotti", "Zustand": "Sehr gut", "Preis": 1500.0, "Kommentar": "", "__PowerAppsId__": "44dea736-63e9-4840-b6ec-503f42a594a1"},
+    {"Zimmer": "402", "Inventar": "69003", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "e7845344-ba52-42dd-88cf-34fa106dd685"},
+    {"Zimmer": "402", "Inventar": "69036", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 661.17, "Kommentar": "", "__PowerAppsId__": "5bf490a6-47f9-4361-ad46-6dfc905b8dd9"},
+    {"Zimmer": "411", "Inventar": "69039", "Beschreibung": "Schreibtisch gewöhnlich", "Modell": "Synthesis 160x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 564.68, "Kommentar": "", "__PowerAppsId__": "b766d900-80d0-4613-a0eb-4b4d15dc9f2a"},
+    {"Zimmer": "406", "Inventar": "80758", "Beschreibung": "Schreibtisch gewöhnlich, Prot. 28/10/2020, Code 10021011", "Modell": "Synthesis 120x80x72 Birne", "Hersteller": "Olivetti", "Zustand": "Gut", "Preis": 502.28, "Kommentar": "", "__PowerAppsId__": "18088d1a-1b4b-4d3a-8ddf-e1a5c9e9ae75"}
+  ]
+}
+  </script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ============================================================
+         1. I18N DICTIONARY (Italian / German)
+         ============================================================ */
+      const I18N = {
+        it: {
+          appTitle: (s) => `Inventario ${s}`,
+          btnFields: "Campi",
+          btnData: "Importa / Esporta",
+          btnNew: "Nuovo articolo",
+          btnFilters: "Filtri",
+          btnClearFilters: "Azzera filtri",
+          btnDeselect: "Deseleziona",
+          btnMoveRoom: "Sposta",
+          btnSetCond: "Applica stato",
+          btnExportSel: "Esporta XLSX",
+          btnDeleteSel: "Elimina",
+          btnDelete: "Elimina",
+          btnDuplicate: "Duplica",
+          btnCancel: "Annulla",
+          btnSave: "Salva",
+          btnDone: "Fatto",
+          grpExport: "Esporta",
+          grpImport: "Importa",
+          expXlsx: "Esporta Excel (.xlsx)",
+          expCsv: "Esporta CSV (Excel IT/DE)",
+          expJson: "Backup JSON completo",
+          expHtml: "Salva copia HTML con i dati",
+          expPrint: "Stampa / Salva PDF",
+          impFile: "Importa .xlsx / .csv / .json",
+          resetOrig: "Ripristina Excel originale",
+          kpiItems: "Articoli totali",
+          kpiValue: "Valore totale",
+          kpiRooms: "Stanze",
+          kpiAlerts: "Da verificare",
+          tabTable: "Tabella",
+          tabRooms: "Per stanza",
+          tabSummary: "Riepilogo",
+          hintClick: "Clicca qualsiasi cella per modificare",
+          searchPlaceholder: "Cerca in tutti i campi (n. inventario, descrizione, stanza, produttore…)",
+          allRooms: "Tutte le stanze",
+          allConditions: "Tutti gli stati",
+          allManufacturers: "Tutti i produttori",
+          emptyTitle: "Nessun articolo corrisponde ai filtri",
+          chipAll: "Tutti",
+          chipArt: "Opere d'arte",
+          chipFurniture: "Arredi",
+          chipTech: "Tech & Media",
+          chipNoPrice: "Senza prezzo",
+          chipComments: "Con note",
+          missingPrice: "Mancante",
+          noManufacturer: "—",
+          selected: (n) => `${n} selezionat${n === 1 ? "o" : "i"}`,
+          savedLocal: (t) => `Salvato localmente • ${t}`,
+          readyOriginal: "Dati originali caricati",
+          ofTotal: (f, t) => `${f} di ${t} visualizzati`,
+          avgPrice: (v) => `Media: ${v}`,
+          noPriceSub: (n) => (n ? `${n} senza prezzo` : "Tutti i prezzi presenti"),
+          topRoom: (r, c) => (r ? `Più popolata: ${r} (${c})` : "—"),
+          alertsSub: (np, cm, dp) => {
+            const parts = [];
+            if (np) parts.push(`${np} senza prezzo`);
+            if (cm) parts.push(`${cm} note`);
+            if (dp) parts.push(`${dp} duplicati`);
+            return parts.length ? parts.join(" • ") : "Tutto in ordine";
+          },
+          footerShowing: (f, t, sum, np) =>
+            `Mostrati ${f} su ${t} articoli • Valore filtrato: ${sum}${np ? ` (${np} senza prezzo)` : ""}`,
+          newItemTitle: "Nuovo articolo",
+          editItemTitle: (inv) => `Modifica articolo ${inv || ""}`.trim(),
+          dupWarning: "Attenzione: numero di inventario già presente.",
+          fieldsModalTitle: "Gestione campi e colonne",
+          fieldsHint: "Attiva/disattiva le colonne in tabella, riordinale, rinomina le etichette o aggiungi nuovi campi personalizzati (es. Data acquisto, Fornitore, Matricola).",
+          addFieldTitle: "Aggiungi nuovo campo",
+          fieldKeyLabel: "Nome colonna (Excel)",
+          fieldItLabel: "Etichetta IT",
+          fieldDeLabel: "Etichetta DE",
+          fieldTypeLabel: "Tipo di campo",
+          addFieldBtn: "Aggiungi campo",
+          typeText: "Testo breve",
+          typeTextarea: "Testo lungo",
+          typeNumber: "Numero",
+          typeCurrency: "Valuta (€)",
+          typeUuid: "ID / UUID",
+          addInRoom: "+ Aggiungi qui",
+          filterRoom: "Apri in tabella",
+          roomLabel: (r) => (/^\d+$/.test(r) ? `Stanza ${r}` : r),
+          summaryByRoom: "Valore per stanza",
+          summaryByCond: "Articoli per stato",
+          summaryByMfg: "Top produttori / artisti",
+          summaryAudit: "Controllo qualità inventario",
+          auditAllOk: "Nessuna anomalia rilevata: tutti i prezzi, le etichette e i numeri di inventario risultano completi.",
+          auditMissingPrice: (inv, desc) => `Prezzo mancante — Inv. ${inv || "?"}: ${desc}`,
+          auditComment: (inv, note) => `Nota su Inv. ${inv || "?"}: "${note}"`,
+          auditDuplicate: (inv, count) => `Numero inventario duplicato: "${inv}" (${count} volte)`,
+          importModalTitle: "Conferma importazione",
+          btnImportMerge: "Unisci / Aggiorna",
+          btnImportReplace: "Sostituisci tutto",
+          confirmDeleteItem: (inv) => `Eliminare definitivamente l'articolo "${inv || "senza numero"}"?`,
+          confirmDeleteBulk: (n) => `Eliminare definitivamente ${n} articoli selezionati?`,
+          confirmReset: "Ripristinare i dati originali del file Inventar_40_2_1_2.xlsx? Tutte le modifiche non esportate verranno sovrascritte (puoi comunque annullare con Ctrl+Z).",
+          confirmDeleteField: (k) => `Eliminare il campo "${k}" da tutte le righe?`,
+          toastSaved: "Modifica salvata",
+          toastAdded: "Articolo aggiunto",
+          toastDeleted: (n) => (n > 1 ? `${n} articoli eliminati` : "Articolo eliminato"),
+          toastDuplicated: "Articolo duplicato",
+          toastUndone: "Azione annullata",
+          toastRedone: "Azione ripristinata",
+          toastMoved: (n, r) => `${n} articoli spostati in "${r}"`,
+          toastCond: (n, c) => `Stato "${c}" applicato a ${n} articoli`,
+          toastExported: (f) => `Esportato: ${f}`,
+          toastImported: (n) => `Importati ${n} articoli`,
+          toastReset: "Dati originali ripristinati",
+          toastFieldAdded: (k) => `Campo "${k}" aggiunto`,
+          toastErrImport: "Impossibile leggere il file selezionato.",
+          toastErrKey: "Inserisci un nome campo valido e non duplicato.",
+          editBtn: "Modifica",
+          dupBtn: "Duplica",
+          delBtn: "Elimina",
+          genUuid: "Genera ID",
+          moveRoomPh: "Sposta in…",
+          setCondPh: "Stato…",
+          condMap: { "Sehr gut": "Ottimo", "Gut": "Buono", "Ausreichend": "Sufficiente", "Beschädigt": "Danneggiato" },
+          printMeta: (count, total, date) => `Data stampa: ${date} • ${count} articoli • Valore totale: ${total}`
+        },
+        de: {
+          appTitle: (s) => `Inventar ${s}`,
+          btnFields: "Felder",
+          btnData: "Import / Export",
+          btnNew: "Neuer Eintrag",
+          btnFilters: "Filter",
+          btnClearFilters: "Filter zurücksetzen",
+          btnDeselect: "Auswahl aufheben",
+          btnMoveRoom: "Verschieben",
+          btnSetCond: "Zustand setzen",
+          btnExportSel: "XLSX exportieren",
+          btnDeleteSel: "Löschen",
+          btnDelete: "Löschen",
+          btnDuplicate: "Duplizieren",
+          btnCancel: "Abbrechen",
+          btnSave: "Speichern",
+          btnDone: "Fertig",
+          grpExport: "Exportieren",
+          grpImport: "Importieren",
+          expXlsx: "Excel exportieren (.xlsx)",
+          expCsv: "CSV exportieren (Excel IT/DE)",
+          expJson: "Vollständiges JSON-Backup",
+          expHtml: "HTML-Kopie mit Daten speichern",
+          expPrint: "Drucken / Als PDF speichern",
+          impFile: ".xlsx / .csv / .json importieren",
+          resetOrig: "Original-Excel wiederherstellen",
+          kpiItems: "Einträge gesamt",
+          kpiValue: "Gesamtwert",
+          kpiRooms: "Zimmer",
+          kpiAlerts: "Zu prüfen",
+          tabTable: "Tabelle",
+          tabRooms: "Nach Zimmer",
+          tabSummary: "Übersicht",
+          hintClick: "Zelle anklicken zum Bearbeiten",
+          searchPlaceholder: "In allen Feldern suchen (Inventar, Beschreibung, Zimmer, Hersteller…)",
+          allRooms: "Alle Zimmer",
+          allConditions: "Alle Zustände",
+          allManufacturers: "Alle Hersteller",
+          emptyTitle: "Keine Einträge entsprechen den Filtern",
+          chipAll: "Alle",
+          chipArt: "Kunstwerke",
+          chipFurniture: "Möbel",
+          chipTech: "Technik & Medien",
+          chipNoPrice: "Ohne Preis",
+          chipComments: "Mit Kommentar",
+          missingPrice: "Fehlt",
+          noManufacturer: "—",
+          selected: (n) => `${n} ausgewählt`,
+          savedLocal: (t) => `Lokal gespeichert • ${t}`,
+          readyOriginal: "Originaldaten geladen",
+          ofTotal: (f, t) => `${f} von ${t} angezeigt`,
+          avgPrice: (v) => `Ø Preis: ${v}`,
+          noPriceSub: (n) => (n ? `${n} ohne Preis` : "Alle Preise vorhanden"),
+          topRoom: (r, c) => (r ? `Größtes Zimmer: ${r} (${c})` : "—"),
+          alertsSub: (np, cm, dp) => {
+            const parts = [];
+            if (np) parts.push(`${np} ohne Preis`);
+            if (cm) parts.push(`${cm} Kommentare`);
+            if (dp) parts.push(`${dp} Duplikate`);
+            return parts.length ? parts.join(" • ") : "Alles in Ordnung";
+          },
+          footerShowing: (f, t, sum, np) =>
+            `${f} von ${t} Einträgen • Gefilterter Wert: ${sum}${np ? ` (${np} ohne Preis)` : ""}`,
+          newItemTitle: "Neuer Eintrag",
+          editItemTitle: (inv) => `Eintrag bearbeiten ${inv || ""}`.trim(),
+          dupWarning: "Achtung: Inventarnummer ist bereits vorhanden.",
+          fieldsModalTitle: "Felder & Spalten verwalten",
+          fieldsHint: "Spalten ein-/ausblenden, neu anordnen, Beschriftungen umbenennen oder eigene Felder hinzufügen (z. B. Kaufdatum, Lieferant, Seriennummer).",
+          addFieldTitle: "Neues Feld hinzufügen",
+          fieldKeyLabel: "Spaltenname (Excel)",
+          fieldItLabel: "Label IT",
+          fieldDeLabel: "Label DE",
+          fieldTypeLabel: "Feldtyp",
+          addFieldBtn: "Feld hinzufügen",
+          typeText: "Kurzer Text",
+          typeTextarea: "Langer Text",
+          typeNumber: "Zahl",
+          typeCurrency: "Währung (€)",
+          typeUuid: "ID / UUID",
+          addInRoom: "+ Hier hinzufügen",
+          filterRoom: "In Tabelle öffnen",
+          roomLabel: (r) => (/^\d+$/.test(r) ? `Zimmer ${r}` : r),
+          summaryByRoom: "Wert nach Zimmer",
+          summaryByCond: "Einträge nach Zustand",
+          summaryByMfg: "Top Hersteller / Künstler",
+          summaryAudit: "Qualitätsprüfung",
+          auditAllOk: "Keine Auffälligkeiten: alle Preise, Etiketten und Inventarnummern sind vollständig.",
+          auditMissingPrice: (inv, desc) => `Preis fehlt — Inv. ${inv || "?"}: ${desc}`,
+          auditComment: (inv, note) => `Kommentar bei Inv. ${inv || "?"}: „${note}“`,
+          auditDuplicate: (inv, count) => `Doppelte Inventarnummer: „${inv}“ (${count}×)`,
+          importModalTitle: "Import bestätigen",
+          btnImportMerge: "Zusammenführen / Aktualisieren",
+          btnImportReplace: "Alles ersetzen",
+          confirmDeleteItem: (inv) => `Eintrag „${inv || "ohne Nummer"}“ endgültig löschen?`,
+          confirmDeleteBulk: (n) => `${n} ausgewählte Einträge endgültig löschen?`,
+          confirmReset: "Originaldaten aus Inventar_40_2_1_2.xlsx wiederherstellen? Nicht exportierte Änderungen werden überschrieben (mit Strg+Z widerrufbar).",
+          confirmDeleteField: (k) => `Feld „${k}“ aus allen Zeilen entfernen?`,
+          toastSaved: "Änderung gespeichert",
+          toastAdded: "Eintrag hinzugefügt",
+          toastDeleted: (n) => (n > 1 ? `${n} Einträge gelöscht` : "Eintrag gelöscht"),
+          toastDuplicated: "Eintrag dupliziert",
+          toastUndone: "Rückgängig gemacht",
+          toastRedone: "Wiederhergestellt",
+          toastMoved: (n, r) => `${n} Einträge nach „${r}“ verschoben`,
+          toastCond: (n, c) => `Zustand „${c}“ auf ${n} Einträge angewendet`,
+          toastExported: (f) => `Exportiert: ${f}`,
+          toastImported: (n) => `${n} Einträge importiert`,
+          toastReset: "Originaldaten wiederhergestellt",
+          toastFieldAdded: (k) => `Feld „${k}“ hinzugefügt`,
+          toastErrImport: "Datei konnte nicht gelesen werden.",
+          toastErrKey: "Bitte einen gültigen, eindeutigen Feldnamen eingeben.",
+          editBtn: "Bearbeiten",
+          dupBtn: "Duplizieren",
+          delBtn: "Löschen",
+          genUuid: "ID erzeugen",
+          moveRoomPh: "Verschieben nach…",
+          setCondPh: "Zustand…",
+          condMap: { "Sehr gut": "Sehr gut", "Gut": "Gut", "Ausreichend": "Ausreichend", "Beschädigt": "Beschädigt" },
+          printMeta: (count, total, date) => `Druckdatum: ${date} • ${count} Einträge • Gesamtwert: ${total}`
+        }
+      };
+
+      /* ============================================================
+         2. CONSTANTS, STORAGE & INITIAL STATE
+         ============================================================ */
+      const STORAGE_KEY = "inventar_40_2_standalone_v1";
+      const THEME_KEY = "inventar_40_2_theme";
+      const MAX_HISTORY = 50;
+
+      const embeddedRaw = JSON.parse(document.getElementById("initial-data").textContent);
+      const clone = (v) => JSON.parse(JSON.stringify(v));
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.schema)) {
+              // If user opened a newer exported HTML snapshot, use snapshot instead of older localStorage
+              const embTime = Date.parse(embeddedRaw.embeddedAt || "0") || 0;
+              const savTime = Date.parse(parsed.savedAt || "0") || 0;
+              if (savTime >= embTime) {
+                return {
+                  sheetName: parsed.sheetName || embeddedRaw.sheetName || "40.2",
+                  sourceFile: parsed.sourceFile || embeddedRaw.sourceFile || "Inventar_40_2_1_2.xlsx",
+                  lang: parsed.lang || embeddedRaw.lang || "it",
+                  schema: parsed.schema,
+                  items: parsed.items,
+                  savedAt: parsed.savedAt,
+                  fromStorage: true
+                };
+              }
+            }
+          }
+        } catch (_) {}
+        return {
+          sheetName: embeddedRaw.sheetName || "40.2",
+          sourceFile: embeddedRaw.sourceFile || "Inventar_40_2_1_2.xlsx",
+          lang: embeddedRaw.lang || "it",
+          schema: clone(embeddedRaw.schema),
+          items: clone(embeddedRaw.items),
+          savedAt: null,
+          fromStorage: false
+        };
+      }
+
+      const app = {
+        ...loadState(),
+        activeTab: "table",
+        search: "",
+        filterRoom: "",
+        filterCondition: "",
+        filterManufacturer: "",
+        quickChip: "all",
+        sortKey: "Inventar",
+        sortDir: "asc",
+        selectedIds: new Set(),
+        history: [],
+        future: [],
+        editingRowIdx: null, // index in app.items for drawer
+        pendingImport: null,
+        confirmCb: null
+      };
+
+      const tr = (k) => I18N[app.lang][k];
+
+      /* ============================================================
+         3. UTILITIES
+         ============================================================ */
+      function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+        });
+      }
+
+      function ensureInternalId(item) {
+        if (!item.__PowerAppsId__ || !String(item.__PowerAppsId__).trim()) {
+          item.__PowerAppsId__ = uuid();
+        }
+        return item;
+      }
+      app.items.forEach(ensureInternalId);
+
+      function itemKey(item) {
+        return item.__PowerAppsId__;
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function escapeXml(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function parseLocalizedNumber(raw) {
+        if (raw === null || raw === undefined) return null;
+        if (typeof raw === "number") return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : null;
+        let s = String(raw).replace(/[€\s\u00a0]/g, "").trim();
+        if (s === "") return null;
+        // Handle European 1.234,56 or US 1,234.56 or simple 554,89 / 554.89
+        if (s.includes(",") && s.includes(".")) {
+          if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+            s = s.replace(/\./g, "").replace(",", ".");
+          } else {
+            s = s.replace(/,/g, "");
+          }
+        } else if (s.includes(",")) {
+          s = s.replace(",", ".");
+        }
+        const n = Number(s);
+        return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+      }
+
+      function formatCurrency(val) {
+        if (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) return null;
+        return new Intl.NumberFormat(app.lang === "de" ? "de-DE" : "it-IT", {
+          style: "currency",
+          currency: "EUR",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(Number(val));
+      }
+
+      function formatTime(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        return d.toLocaleTimeString(app.lang === "de" ? "de-DE" : "it-IT", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function fieldLabel(f) {
+        return app.lang === "de" ? (f.labelDE || f.labelIT || f.key) : (f.labelIT || f.labelDE || f.key);
+      }
+
+      function naturalCompare(a, b) {
+        return String(a ?? "").localeCompare(String(b ?? ""), app.lang === "de" ? "de" : "it", {
+          numeric: true,
+          sensitivity: "base"
+        });
+      }
+
+      function itemCategory(item) {
+        const txt = `${item.Beschreibung || ""} ${item.Modell || ""}`.toLowerCase();
+        if (/kunst|gemälde|holzschnitt|aquarell|foto|materialbild/.test(txt)) return "art";
+        if (/computer|pc\b|videobeam|beamer|testgerät|aktevernichter|projektionsleinwand|kopiermaterial|drucker|monitor/.test(txt)) return "tech";
+        return "furniture";
+      }
+
+      function hasMissingPrice(item) {
+        return item.Preis === null || item.Preis === undefined || item.Preis === "" || Number.isNaN(Number(item.Preis));
+      }
+
+      function statusBadgeClass(cond) {
+        const c = String(cond || "").toLowerCase();
+        if (/sehr gut|ottim|eccell|neu|nuov/.test(c)) return "status-sehr-gut";
+        if (/gut|buon|ok/.test(c)) return "status-gut";
+        if (/ausreichend|suffic|medi|usat|repair|ripar|verif/.test(c)) return "status-warn";
+        if (/beschädigt|defekt|danneg|rotto|scart/.test(c)) return "status-danger";
+        return "status-neutral";
+      }
+
+      function displayCondition(cond) {
+        if (!cond) return "—";
+        if (app.lang === "it") {
+          return I18N.it.condMap[cond] || cond;
+        }
+        return cond;
+      }
+
+      function getDuplicateInvMap() {
+        const counts = new Map();
+        for (const it of app.items) {
+          const inv = String(it.Inventar || "").trim();
+          if (!inv) continue;
+          counts.set(inv, (counts.get(inv) || 0) + 1);
+        }
+        return counts;
+      }
+
+      function getUniqueValues(key) {
+        const set = new Set();
+        for (const it of app.items) {
+          const v = String(it[key] ?? "").trim();
+          if (v) set.add(v);
+        }
+        return [...set].sort(naturalCompare);
+      }
+
+      function todayStamp() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 120);
+      }
+
+      /* ============================================================
+         4. PERSISTENCE & UNDO / REDO
+         ============================================================ */
+      function snapshot() {
+        return {
+          schema: clone(app.schema),
+          items: clone(app.items),
+          sheetName: app.sheetName
+        };
+      }
+
+      function pushHistory() {
+        app.history.push(snapshot());
+        if (app.history.length > MAX_HISTORY) app.history.shift();
+        app.future = [];
+        updateUndoButtons();
+      }
+
+      function saveState() {
+        app.savedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            sheetName: app.sheetName,
+            sourceFile: app.sourceFile,
+            lang: app.lang,
+            schema: app.schema,
+            items: app.items,
+            savedAt: app.savedAt
+          }));
+        } catch (_) {}
+        updateStatusText();
+      }
+
+      function updateStatusText() {
+        const el = document.getElementById("save-status");
+        el.textContent = app.savedAt ? tr("savedLocal")(formatTime(app.savedAt)) : tr("readyOriginal");
+        document.getElementById("source-file-label").textContent = app.sourceFile;
+      }
+
+      function updateUndoButtons() {
+        document.getElementById("btn-undo").disabled = app.history.length === 0;
+        document.getElementById("btn-redo").disabled = app.future.length === 0;
+      }
+
+      function undo() {
+        if (!app.history.length) return;
+        app.future.push(snapshot());
+        const prev = app.history.pop();
+        app.schema = prev.schema;
+        app.items = prev.items;
+        app.sheetName = prev.sheetName;
+        app.selectedIds.clear();
+        saveState();
+        updateUndoButtons();
+        renderAll();
+        toast(tr("toastUndone"));
+      }
+
+      function redo() {
+        if (!app.future.length) return;
+        app.history.push(snapshot());
+        const next = app.future.pop();
+        app.schema = next.schema;
+        app.items = next.items;
+        app.sheetName = next.sheetName;
+        app.selectedIds.clear();
+        saveState();
+        updateUndoButtons();
+        renderAll();
+        toast(tr("toastRedone"));
+      }
+
+      function toast(message) {
+        const host = document.getElementById("toast-host");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = message;
+        host.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 2500);
+      }
+
+      /* ============================================================
+         5. THEME & LANGUAGE
+         ============================================================ */
+      function applyTheme(mode) {
+        document.documentElement.dataset.theme = mode;
+        const icon = document.getElementById("theme-icon");
+        if (mode === "dark") {
+          icon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+        } else {
+          icon.innerHTML = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+        }
+      }
+
+      (function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        } else if (document.documentElement.classList.contains("dark")) {
+          applyTheme("dark");
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          applyTheme("dark");
+        } else {
+          applyTheme("light");
+        }
+      })();
+
+      window.addEventListener("themechange", () => {
+        if (localStorage.getItem(THEME_KEY)) return;
+        applyTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
+      });
+
+      function applyI18n() {
+        document.documentElement.lang = app.lang;
+        document.getElementById("lang-it").classList.toggle("active", app.lang === "it");
+        document.getElementById("lang-de").classList.toggle("active", app.lang === "de");
+        document.getElementById("app-title").textContent = tr("appTitle")(app.sheetName);
+        document.getElementById("print-title").textContent = tr("appTitle")(app.sheetName);
+        document.title = `${tr("appTitle")(app.sheetName)} — Standalone`;
+        document.getElementById("search-input").placeholder = tr("searchPlaceholder");
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.dataset.i18n;
+          const val = I18N[app.lang][key];
+          if (typeof val === "string") el.textContent = val;
+        });
+        updateStatusText();
+      }
+
+      /* ============================================================
+         6. FILTERING & SORTING
+         ============================================================ */
+      function getFilteredItems() {
+        const q = app.search.trim().toLowerCase();
+        const filtered = app.items.filter((it) => {
+          if (app.filterRoom && String(it.Zimmer || "").trim() !== app.filterRoom) return false;
+          if (app.filterCondition && String(it.Zustand || "").trim() !== app.filterCondition) return false;
+          if (app.filterManufacturer && String(it.Hersteller || "").trim() !== app.filterManufacturer) return false;
+          if (app.quickChip === "art" && itemCategory(it) !== "art") return false;
+          if (app.quickChip === "furniture" && itemCategory(it) !== "furniture") return false;
+          if (app.quickChip === "tech" && itemCategory(it) !== "tech") return false;
+          if (app.quickChip === "noPrice" && !hasMissingPrice(it)) return false;
+          if (app.quickChip === "comments" && !String(it.Kommentar || "").trim()) return false;
+          if (q) {
+            const hay = app.schema.map((f) => String(it[f.key] ?? "")).join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const key = app.sortKey;
+        const field = app.schema.find((f) => f.key === key);
+        const dir = app.sortDir === "desc" ? -1 : 1;
+
+        filtered.sort((a, b) => {
+          const av = a[key];
+          const bv = b[key];
+          const aEmpty = av === null || av === undefined || av === "";
+          const bEmpty = bv === null || bv === undefined || bv === "";
+          if (aEmpty && bEmpty) return 0;
+          if (aEmpty) return 1;
+          if (bEmpty) return -1;
+          if (field && (field.type === "currency" || field.type === "number")) {
+            return (Number(av) - Number(bv)) * dir;
+          }
+          return naturalCompare(av, bv) * dir;
+        });
+
+        return filtered;
+      }
+
+      /* ============================================================
+         7. RENDERING
+         ============================================================ */
+      function renderAll() {
+        applyI18n();
+        renderDatalists();
+        renderFilters();
+        const filtered = getFilteredItems();
+        renderKPIs(filtered);
+        renderBulkBar();
+        renderTable(filtered);
+        renderRooms(filtered);
+        renderSummary();
+        updatePrintMeta();
+        document.getElementById("tab-count-table").textContent = filtered.length;
+        document.getElementById("tab-count-rooms").textContent = new Set(filtered.map((x) => x.Zimmer || "—")).size;
+      }
+
+      function renderDatalists() {
+        const fill = (id, vals) => {
+          document.getElementById(id).innerHTML = vals.map((v) => `<option value="${escapeHtml(v)}"></option>`).join("");
+        };
+        fill("dl-rooms", getUniqueValues("Zimmer"));
+        const conds = new Set([...getUniqueValues("Zustand"), "Sehr gut", "Gut", "Ausreichend", "Beschädigt"]);
+        fill("dl-conditions", [...conds].sort(naturalCompare));
+        fill("dl-manufacturers", getUniqueValues("Hersteller"));
+      }
+
+      function renderFilters() {
+        const populateSelect = (id, placeholder, values, current, formatFn) => {
+          const sel = document.getElementById(id);
+          const opts = [`<option value="">${escapeHtml(placeholder)}</option>`]
+            .concat(values.map((v) => `<option value="${escapeHtml(v)}"${v === current ? " selected" : ""}>${escapeHtml(formatFn ? formatFn(v) : v)}</option>`));
+          sel.innerHTML = opts.join("");
+          sel.classList.toggle("active-filter", Boolean(current));
+        };
+
+        populateSelect("filter-room", tr("allRooms"), getUniqueValues("Zimmer"), app.filterRoom, tr("roomLabel"));
+        populateSelect("filter-condition", tr("allConditions"), getUniqueValues("Zustand"), app.filterCondition, displayCondition);
+        populateSelect("filter-manufacturer", tr("allManufacturers"), getUniqueValues("Hersteller"), app.filterManufacturer);
+
+        const hasFilter = Boolean(app.search || app.filterRoom || app.filterCondition || app.filterManufacturer || app.quickChip !== "all");
+        document.getElementById("btn-clear-filters").style.display = hasFilter ? "inline-flex" : "none";
+        document.getElementById("search-clear").classList.toggle("visible", Boolean(app.search));
+
+        // Quick chips
+        const cnt = {
+          all: app.items.length,
+          art: app.items.filter((x) => itemCategory(x) === "art").length,
+          furniture: app.items.filter((x) => itemCategory(x) === "furniture").length,
+          tech: app.items.filter((x) => itemCategory(x) === "tech").length,
+          noPrice: app.items.filter(hasMissingPrice).length,
+          comments: app.items.filter((x) => String(x.Kommentar || "").trim()).length
+        };
+        const defs = [
+          ["all", tr("chipAll"), false],
+          ["furniture", tr("chipFurniture"), false],
+          ["art", tr("chipArt"), false],
+          ["tech", tr("chipTech"), false],
+          ["noPrice", tr("chipNoPrice"), true],
+          ["comments", tr("chipComments"), true]
+        ];
+        document.getElementById("quick-chips").innerHTML = defs.map(([id, label, isWarn]) => `
+          <button type="button" class="chip${app.quickChip === id ? " active" : ""}${isWarn ? " warn-chip" : ""}" data-chip="${id}">
+            ${escapeHtml(label)} <span class="chip-count">${cnt[id]}</span>
+          </button>
+        `).join("");
+      }
+
+      function renderKPIs(filtered) {
+        const total = app.items.length;
+        const sumAll = app.items.reduce((s, x) => s + (hasMissingPrice(x) ? 0 : Number(x.Preis)), 0);
+        const pricedCount = app.items.filter((x) => !hasMissingPrice(x)).length;
+        const noPriceCount = total - pricedCount;
+        const commentsCount = app.items.filter((x) => String(x.Kommentar || "").trim()).length;
+        const dupMap = getDuplicateInvMap();
+        let dupRows = 0;
+        for (const [, c] of dupMap) if (c > 1) dupRows++;
+
+        const roomCounts = new Map();
+        for (const x of app.items) {
+          const r = String(x.Zimmer || "—").trim();
+          roomCounts.set(r, (roomCounts.get(r) || 0) + 1);
+        }
+        let topRoom = "", topCount = 0;
+        for (const [r, c] of roomCounts) {
+          if (c > topCount) { topRoom = r; topCount = c; }
+        }
+
+        document.getElementById("kpi-items").textContent = String(total);
+        document.getElementById("kpi-items-sub").textContent = filtered.length === total ? tr("noPriceSub")(noPriceCount) : tr("ofTotal")(filtered.length, total);
+        document.getElementById("kpi-value").textContent = formatCurrency(sumAll);
+        document.getElementById("kpi-value-sub").textContent = pricedCount ? tr("avgPrice")(formatCurrency(sumAll / pricedCount)) : "—";
+        document.getElementById("kpi-rooms").textContent = String(roomCounts.size);
+        document.getElementById("kpi-rooms-sub").textContent = tr("topRoom")(topRoom, topCount);
+        document.getElementById("kpi-alerts").textContent = String(noPriceCount + commentsCount + dupRows);
+        document.getElementById("kpi-alerts-sub").textContent = tr("alertsSub")(noPriceCount, commentsCount, dupRows);
+      }
+
+      function renderBulkBar() {
+        const bar = document.getElementById("bulk-bar");
+        const count = app.selectedIds.size;
+        bar.classList.toggle("visible", count > 0);
+        if (!count) return;
+        document.getElementById("bulk-count").textContent = tr("selected")(count);
+        const rooms = getUniqueValues("Zimmer");
+        document.getElementById("bulk-room-select").innerHTML =
+          `<option value="">${escapeHtml(tr("moveRoomPh"))}</option>` +
+          rooms.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(tr("roomLabel")(r))}</option>`).join("");
+        const conds = [...new Set([...getUniqueValues("Zustand"), "Sehr gut", "Gut", "Ausreichend", "Beschädigt"])].sort(naturalCompare);
+        document.getElementById("bulk-cond-select").innerHTML =
+          `<option value="">${escapeHtml(tr("setCondPh"))}</option>` +
+          conds.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(displayCondition(c))}</option>`).join("");
+      }
+
+      function renderTable(filtered) {
+        const visibleFields = app.schema.filter((f) => f.visible);
+        const dupMap = getDuplicateInvMap();
+
+        // Header
+        const allFilteredSelected = filtered.length > 0 && filtered.every((x) => app.selectedIds.has(itemKey(x)));
+        const headHtml = `
+          <tr>
+            <th class="col-check">
+              <input type="checkbox" id="check-all" ${allFilteredSelected ? "checked" : ""} aria-label="Seleziona tutto" />
+            </th>
+            ${visibleFields.map((f) => {
+              const isNum = f.type === "currency" || f.type === "number";
+              const sorted = app.sortKey === f.key;
+              const arrow = sorted ? (app.sortDir === "asc" ? "▲" : "▼") : "↕";
+              const lbl = fieldLabel(f);
+              const showOrig = app.lang === "it" && f.labelDE && f.labelDE !== lbl && f.key !== "__PowerAppsId__";
+              return `
+                <th class="sortable${isNum ? " num" : ""}${sorted ? " sorted" : ""}" data-sort="${escapeHtml(f.key)}">
+                  <span class="th-inner">
+                    <span>${escapeHtml(lbl)}${showOrig ? ` <span class="th-sub">(${escapeHtml(f.labelDE)})</span>` : ""}</span>
+                    <span class="sort-arrow">${arrow}</span>
+                  </span>
+                </th>
+              `;
+            }).join("")}
+            <th class="col-actions"></th>
+          </tr>
+        `;
+        document.getElementById("table-head").innerHTML = headHtml;
+
+        // Body
+        const emptyEl = document.getElementById("table-empty");
+        const tbody = document.getElementById("table-body");
+        if (!filtered.length) {
+          tbody.innerHTML = "";
+          emptyEl.style.display = "flex";
+        } else {
+          emptyEl.style.display = "none";
+          tbody.innerHTML = filtered.map((item) => {
+            const id = itemKey(item);
+            const selected = app.selectedIds.has(id);
+            const inv = String(item.Inventar || "").trim();
+            const isDup = inv && (dupMap.get(inv) || 0) > 1;
+            return `
+              <tr data-id="${escapeHtml(id)}" class="${selected ? "selected" : ""}">
+                <td class="col-check">
+                  <input type="checkbox" class="row-check" data-id="${escapeHtml(id)}" ${selected ? "checked" : ""} aria-label="Seleziona riga" />
+                </td>
+                ${visibleFields.map((f) => renderCell(item, f, isDup)).join("")}
+                <td class="col-actions">
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-ghost btn-sm btn-icon act-edit" data-id="${escapeHtml(id)}" title="${escapeHtml(tr("editBtn"))}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm btn-icon act-dup" data-id="${escapeHtml(id)}" title="${escapeHtml(tr("dupBtn"))}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm btn-icon act-del" data-id="${escapeHtml(id)}" title="${escapeHtml(tr("delBtn"))}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+
+        // Footer
+        const sumFiltered = filtered.reduce((s, x) => s + (hasMissingPrice(x) ? 0 : Number(x.Preis)), 0);
+        const npFiltered = filtered.filter(hasMissingPrice).length;
+        document.getElementById("table-footer").innerHTML = `
+          <span>${escapeHtml(tr("footerShowing")(filtered.length, app.items.length, formatCurrency(sumFiltered), npFiltered))}</span>
+          <span style="font-family:var(--inv-mono);">${escapeHtml(app.sheetName)}</span>
+        `;
+      }
+
+      function renderCell(item, f, isDup) {
+        const val = item[f.key];
+        const isNum = f.type === "currency" || f.type === "number";
+        let content = "";
+
+        if (f.key === "Zimmer") {
+          content = val ? `<span class="room-pill">${escapeHtml(val)}</span>` : `<span class="cell-muted">—</span>`;
+        } else if (f.key === "Inventar") {
+          content = `<span class="cell-mono">${escapeHtml(val || "—")}</span>${isDup ? `<span class="dup-flag" title="Duplicato">!</span>` : ""}`;
+        } else if (f.key === "Beschreibung") {
+          content = val ? `<div class="cell-text-clamp" title="${escapeHtml(val)}">${escapeHtml(val)}</div>` : `<span class="cell-muted">—</span>`;
+        } else if (f.key === "Zustand") {
+          content = val
+            ? `<span class="status-badge ${statusBadgeClass(val)}"><span class="status-dot"></span>${escapeHtml(displayCondition(val))}</span>`
+            : `<span class="cell-muted">—</span>`;
+        } else if (f.type === "currency") {
+          const fmt = formatCurrency(val);
+          content = fmt ? escapeHtml(fmt) : `<span class="price-missing">${escapeHtml(tr("missingPrice"))}</span>`;
+        } else if (f.key === "Kommentar") {
+          content = val ? `<span class="comment-flag">${escapeHtml(val)}</span>` : `<span class="cell-muted"></span>`;
+        } else if (f.type === "uuid" || f.key === "__PowerAppsId__") {
+          content = `<div class="cell-id" title="${escapeHtml(val)}">${escapeHtml(val || "—")}</div>`;
+        } else {
+          content = val !== null && val !== undefined && val !== "" ? escapeHtml(val) : `<span class="cell-muted">—</span>`;
+        }
+
+        return `<td class="editable${isNum ? " num" : ""}" data-key="${escapeHtml(f.key)}" data-id="${escapeHtml(itemKey(item))}">${content}</td>`;
+      }
+
+      function renderRooms(filtered) {
+        const grid = document.getElementById("rooms-grid");
+        const empty = document.getElementById("rooms-empty");
+        if (!filtered.length) {
+          grid.innerHTML = "";
+          empty.style.display = "flex";
+          return;
+        }
+        empty.style.display = "none";
+
+        const groups = new Map();
+        for (const it of filtered) {
+          const room = String(it.Zimmer || "—").trim();
+          if (!groups.has(room)) groups.set(room, []);
+          groups.get(room).push(it);
+        }
+
+        const keys = [...groups.keys()].sort(naturalCompare);
+        grid.innerHTML = keys.map((room) => {
+          const items = groups.get(room);
+          const total = items.reduce((s, x) => s + (hasMissingPrice(x) ? 0 : Number(x.Preis)), 0);
+          return `
+            <article class="room-card">
+              <div class="room-card-head">
+                <div class="room-card-title">
+                  <span class="room-pill">${escapeHtml(room)}</span>
+                  <span>${escapeHtml(tr("roomLabel")(room))}</span>
+                </div>
+                <div class="room-card-meta">
+                  <div class="room-card-total">${escapeHtml(formatCurrency(total))}</div>
+                  <div class="room-card-count">${items.length} ${items.length === 1 ? (app.lang === "de" ? "Eintrag" : "articolo") : (app.lang === "de" ? "Einträge" : "articoli")}</div>
+                </div>
+              </div>
+              <div class="room-items">
+                ${items.map((it) => {
+                  const fmtP = formatCurrency(it.Preis);
+                  return `
+                    <div class="room-item" data-edit-id="${escapeHtml(itemKey(it))}">
+                      <div class="room-item-main">
+                        <div class="room-item-desc">${escapeHtml(it.Beschreibung || "—")}</div>
+                        <div class="room-item-sub">
+                          <span class="cell-mono">#${escapeHtml(it.Inventar || "?")}</span>
+                          ${it.Hersteller ? `<span>• ${escapeHtml(it.Hersteller)}</span>` : ""}
+                          ${it.Kommentar ? `<span class="comment-flag" style="padding:0 5px;font-size:11px;">${escapeHtml(it.Kommentar)}</span>` : ""}
+                        </div>
+                      </div>
+                      <div class="room-item-price">${fmtP ? escapeHtml(fmtP) : `<span class="price-missing">${escapeHtml(tr("missingPrice"))}</span>`}</div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+              <div class="room-card-foot">
+                <button type="button" class="btn btn-ghost btn-sm" data-open-room="${escapeHtml(room === "—" ? "" : room)}">${escapeHtml(tr("filterRoom"))}</button>
+                <button type="button" class="btn btn-sm" data-add-room="${escapeHtml(room === "—" ? "" : room)}">${escapeHtml(tr("addInRoom"))}</button>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      function renderSummary() {
+        const grid = document.getElementById("summary-grid");
+
+        // Room totals
+        const roomMap = new Map();
+        for (const it of app.items) {
+          const r = String(it.Zimmer || "—").trim();
+          const cur = roomMap.get(r) || { count: 0, value: 0 };
+          cur.count++;
+          if (!hasMissingPrice(it)) cur.value += Number(it.Preis);
+          roomMap.set(r, cur);
+        }
+        const roomRows = [...roomMap.entries()].sort((a, b) => b[1].value - a[1].value);
+        const maxRoomVal = Math.max(1, ...roomRows.map((x) => x[1].value));
+
+        // Condition counts
+        const condMap = new Map();
+        for (const it of app.items) {
+          const c = String(it.Zustand || "—").trim();
+          const cur = condMap.get(c) || { count: 0, value: 0 };
+          cur.count++;
+          if (!hasMissingPrice(it)) cur.value += Number(it.Preis);
+          condMap.set(c, cur);
+        }
+        const condRows = [...condMap.entries()].sort((a, b) => b[1].count - a[1].count);
+        const maxCond = Math.max(1, ...condRows.map((x) => x[1].count));
+
+        // Top manufacturers
+        const mfgMap = new Map();
+        for (const it of app.items) {
+          const m = String(it.Hersteller || "").trim() || tr("noManufacturer");
+          const cur = mfgMap.get(m) || { count: 0, value: 0 };
+          cur.count++;
+          if (!hasMissingPrice(it)) cur.value += Number(it.Preis);
+          mfgMap.set(m, cur);
+        }
+        const mfgRows = [...mfgMap.entries()].sort((a, b) => b[1].value - a[1].value).slice(0, 10);
+        const maxMfg = Math.max(1, ...mfgRows.map((x) => x[1].value));
+
+        // Audit items
+        const audit = [];
+        for (const it of app.items) {
+          if (hasMissingPrice(it)) {
+            audit.push({ type: "warn", id: itemKey(it), text: tr("auditMissingPrice")(it.Inventar, it.Beschreibung || "—") });
+          }
+          if (String(it.Kommentar || "").trim()) {
+            audit.push({ type: "warn", id: itemKey(it), text: tr("auditComment")(it.Inventar, it.Kommentar) });
+          }
+        }
+        for (const [inv, count] of getDuplicateInvMap()) {
+          if (count > 1) {
+            audit.push({ type: "danger", inv, text: tr("auditDuplicate")(inv, count) });
+          }
+        }
+
+        grid.innerHTML = `
+          <div class="summary-panel">
+            <h3><span>${escapeHtml(tr("summaryByRoom"))}</span><span style="color:var(--inv-text-muted);font-weight:500;font-size:12px;">${roomRows.length}</span></h3>
+            <div class="bar-list">
+              ${roomRows.map(([r, st]) => `
+                <div class="bar-row" data-jump-room="${escapeHtml(r === "—" ? "" : r)}">
+                  <span class="bar-label">${escapeHtml(tr("roomLabel")(r))}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:${(st.value / maxRoomVal * 100).toFixed(1)}%"></div></div>
+                  <span class="bar-val">${escapeHtml(formatCurrency(st.value))} · ${st.count}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="summary-panel">
+            <h3><span>${escapeHtml(tr("summaryByCond"))}</span></h3>
+            <div class="bar-list">
+              ${condRows.map(([c, st]) => {
+                const cls = statusBadgeClass(c);
+                const fillCls = cls === "status-sehr-gut" ? "success" : cls === "status-gut" ? "info" : cls === "status-warn" ? "warn" : "";
+                return `
+                  <div class="bar-row" data-jump-cond="${escapeHtml(c === "—" ? "" : c)}">
+                    <span class="bar-label">${escapeHtml(displayCondition(c))}</span>
+                    <div class="bar-track"><div class="bar-fill ${fillCls}" style="width:${(st.count / maxCond * 100).toFixed(1)}%"></div></div>
+                    <span class="bar-val">${st.count} · ${escapeHtml(formatCurrency(st.value))}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+
+            <h3 style="margin-top:10px;"><span>${escapeHtml(tr("summaryByMfg"))}</span></h3>
+            <div class="bar-list">
+              ${mfgRows.map(([m, st]) => `
+                <div class="bar-row" data-jump-mfg="${escapeHtml(m === tr("noManufacturer") ? "" : m)}">
+                  <span class="bar-label" title="${escapeHtml(m)}">${escapeHtml(m)}</span>
+                  <div class="bar-track"><div class="bar-fill info" style="width:${(st.value / maxMfg * 100).toFixed(1)}%"></div></div>
+                  <span class="bar-val">${escapeHtml(formatCurrency(st.value))} · ${st.count}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="summary-panel full">
+            <h3><span>${escapeHtml(tr("summaryAudit"))}</span><span class="chip-count">${audit.length}</span></h3>
+            <div class="audit-list">
+              ${audit.length
+                ? audit.map((a) => `
+                  <div class="audit-item ${a.type === "danger" ? "danger" : ""}">
+                    <span>${escapeHtml(a.text)}</span>
+                    ${a.id
+                      ? `<button type="button" class="btn btn-sm" data-audit-edit="${escapeHtml(a.id)}">${escapeHtml(tr("editBtn"))}</button>`
+                      : `<button type="button" class="btn btn-sm" data-audit-search="${escapeHtml(a.inv)}">${escapeHtml(tr("filterRoom"))}</button>`}
+                  </div>
+                `).join("")
+                : `<div class="audit-item ok"><span>${escapeHtml(tr("auditAllOk"))}</span></div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      function updatePrintMeta() {
+        const filtered = getFilteredItems();
+        const total = filtered.reduce((s, x) => s + (hasMissingPrice(x) ? 0 : Number(x.Preis)), 0);
+        const date = new Date().toLocaleDateString(app.lang === "de" ? "de-DE" : "it-IT");
+        document.getElementById("print-meta").textContent = tr("printMeta")(filtered.length, formatCurrency(total), date);
+      }
+
+      /* ============================================================
+         8. INLINE CELL EDITING
+         ============================================================ */
+      let activeInline = null;
+
+      function startInlineEdit(td) {
+        if (!td || td.classList.contains("editing")) return;
+        commitInlineEdit();
+
+        const id = td.dataset.id;
+        const key = td.dataset.key;
+        const idx = app.items.findIndex((x) => itemKey(x) === id);
+        if (idx === -1) return;
+        const field = app.schema.find((f) => f.key === key);
+        if (!field) return;
+
+        const oldVal = app.items[idx][key];
+        td.classList.add("editing");
+
+        let editor;
+        if (field.type === "textarea") {
+          editor = document.createElement("textarea");
+          editor.className = "cell-editor";
+          editor.value = oldVal ?? "";
+        } else {
+          editor = document.createElement("input");
+          editor.className = "cell-editor";
+          editor.type = "text";
+          if (field.type === "currency" || field.type === "number") {
+            editor.inputMode = "decimal";
+            editor.value = oldVal !== null && oldVal !== undefined ? String(oldVal).replace(".", app.lang === "it" || app.lang === "de" ? "," : ".") : "";
+            editor.style.textAlign = "right";
+          } else {
+            editor.value = oldVal ?? "";
+          }
+          if (field.list === "rooms") editor.setAttribute("list", "dl-rooms");
+          if (field.list === "conditions") editor.setAttribute("list", "dl-conditions");
+          if (field.list === "manufacturers") editor.setAttribute("list", "dl-manufacturers");
+        }
+
+        td.innerHTML = "";
+        td.appendChild(editor);
+        editor.focus();
+        if (editor.select) editor.select();
+
+        activeInline = { td, editor, idx, key, field, oldVal };
+
+        editor.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            cancelInlineEdit();
+          } else if (e.key === "Enter" && (!e.shiftKey || field.type !== "textarea")) {
+            e.preventDefault();
+            const nextRowTd = findAdjacentCell(td, "down");
+            commitInlineEdit();
+            if (nextRowTd) startInlineEdit(nextRowTd);
+          } else if (e.key === "Tab") {
+            e.preventDefault();
+            const target = findAdjacentCell(td, e.shiftKey ? "prev" : "next");
+            commitInlineEdit();
+            if (target) startInlineEdit(target);
+          }
+        });
+
+        editor.addEventListener("blur", () => {
+          setTimeout(() => {
+            if (activeInline && activeInline.editor === editor) {
+              commitInlineEdit();
+            }
+          }, 10);
+        });
+      }
+
+      function findAdjacentCell(td, dir) {
+        const key = td.dataset.key;
+        const row = td.parentElement;
+        const cells = [...row.querySelectorAll("td.editable")];
+        const ci = cells.indexOf(td);
+
+        if (dir === "next") {
+          if (ci < cells.length - 1) return cells[ci + 1];
+          const nextRow = row.nextElementSibling;
+          return nextRow ? nextRow.querySelector("td.editable") : null;
+        }
+        if (dir === "prev") {
+          if (ci > 0) return cells[ci - 1];
+          const prevRow = row.previousElementSibling;
+          if (!prevRow) return null;
+          const pc = [...prevRow.querySelectorAll("td.editable")];
+          return pc[pc.length - 1] || null;
+        }
+        if (dir === "down") {
+          const nextRow = row.nextElementSibling;
+          return nextRow ? nextRow.querySelector(`td.editable[data-key="${CSS.escape(key)}"]`) : null;
+        }
+        return null;
+      }
+
+      function cancelInlineEdit() {
+        if (!activeInline) return;
+        activeInline = null;
+        renderAll();
+      }
+
+      function commitInlineEdit() {
+        if (!activeInline) return;
+        const { editor, idx, key, field, oldVal } = activeInline;
+        activeInline = null;
+
+        let newVal = editor.value;
+        if (field.type === "currency" || field.type === "number") {
+          newVal = parseLocalizedNumber(newVal);
+        } else {
+          newVal = String(newVal);
+          if (key === "Zimmer" || key === "Inventar" || key === "Zustand" || key === "Hersteller" || key === "__PowerAppsId__") {
+            newVal = newVal.trim();
+          }
+        }
+
+        const changed = (oldVal ?? null) !== (newVal ?? null) && String(oldVal ?? "") !== String(newVal ?? "");
+        if (changed && app.items[idx]) {
+          // Guard against emptying __PowerAppsId__ completely
+          if (key === "__PowerAppsId__" && !newVal) {
+            newVal = oldVal || uuid();
+          }
+          pushHistory();
+          // Update selectedIds if __PowerAppsId__ changed
+          if (key === "__PowerAppsId__" && app.selectedIds.has(oldVal)) {
+            app.selectedIds.delete(oldVal);
+            app.selectedIds.add(newVal);
+          }
+          app.items[idx][key] = newVal;
+          saveState();
+          toast(tr("toastSaved"));
+        }
+        renderAll();
+      }
+
+      /* ============================================================
+         9. SLIDE-OVER EDIT DRAWER
+         ============================================================ */
+      function openDrawer(mode, idxOrPrefill) {
+        commitInlineEdit();
+        const form = document.getElementById("item-form");
+        const titleEl = document.getElementById("drawer-title");
+        const delBtn = document.getElementById("drawer-delete");
+        const dupBtn = document.getElementById("drawer-duplicate");
+
+        let data = {};
+        if (mode === "edit") {
+          app.editingRowIdx = idxOrPrefill;
+          data = clone(app.items[idxOrPrefill]);
+          titleEl.textContent = tr("editItemTitle")(data.Inventar);
+          delBtn.style.display = "inline-flex";
+          dupBtn.style.display = "inline-flex";
+        } else {
+          app.editingRowIdx = null;
+          data = { Zustand: "Gut", __PowerAppsId__: uuid(), ...(idxOrPrefill || {}) };
+          titleEl.textContent = tr("newItemTitle");
+          delBtn.style.display = "none";
+          dupBtn.style.display = "none";
+        }
+
+        form.innerHTML = app.schema.map((f) => {
+          const val = data[f.key] ?? "";
+          const listAttr = f.list === "rooms" ? 'list="dl-rooms"' : f.list === "conditions" ? 'list="dl-conditions"' : f.list === "manufacturers" ? 'list="dl-manufacturers"' : "";
+          const origHint = f.key !== fieldLabel(f) ? `<span class="field-orig">${escapeHtml(f.key)}</span>` : "";
+
+          if (f.type === "textarea") {
+            return `
+              <div class="field">
+                <label for="f-${escapeHtml(f.key)}"><span>${escapeHtml(fieldLabel(f))}</span>${origHint}</label>
+                <textarea class="textarea" id="f-${escapeHtml(f.key)}" name="${escapeHtml(f.key)}">${escapeHtml(val)}</textarea>
+              </div>
+            `;
+          }
+          if (f.type === "currency" || f.type === "number") {
+            const disp = val !== "" && val !== null && val !== undefined ? String(val).replace(".", app.lang === "it" || app.lang === "de" ? "," : ".") : "";
+            return `
+              <div class="field">
+                <label for="f-${escapeHtml(f.key)}"><span>${escapeHtml(fieldLabel(f))}</span>${origHint}</label>
+                <input class="input" type="text" inputmode="decimal" id="f-${escapeHtml(f.key)}" name="${escapeHtml(f.key)}" value="${escapeHtml(disp)}" placeholder="${f.type === "currency" ? "0,00" : "0"}" />
+              </div>
+            `;
+          }
+          if (f.type === "uuid" || f.key === "__PowerAppsId__") {
+            return `
+              <div class="field">
+                <label for="f-${escapeHtml(f.key)}"><span>${escapeHtml(fieldLabel(f))}</span>${origHint}</label>
+                <div class="input-with-btn">
+                  <input class="input cell-mono" type="text" id="f-${escapeHtml(f.key)}" name="${escapeHtml(f.key)}" value="${escapeHtml(val)}" />
+                  <button type="button" class="btn btn-sm" id="btn-gen-uuid" style="height:36px;">${escapeHtml(tr("genUuid"))}</button>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="field">
+              <label for="f-${escapeHtml(f.key)}"><span>${escapeHtml(fieldLabel(f))}</span>${origHint}</label>
+              <input class="input" type="text" id="f-${escapeHtml(f.key)}" name="${escapeHtml(f.key)}" value="${escapeHtml(val)}" ${listAttr} />
+              ${f.key === "Inventar" ? `<span class="field-warning" id="inv-dup-warn">${escapeHtml(tr("dupWarning"))}</span>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        const genBtn = document.getElementById("btn-gen-uuid");
+        if (genBtn) {
+          genBtn.onclick = () => {
+            document.getElementById("f-__PowerAppsId__").value = uuid();
+          };
+        }
+
+        const invInput = document.getElementById("f-Inventar");
+        if (invInput) {
+          const checkDup = () => {
+            const v = invInput.value.trim();
+            const isDup = v && app.items.some((x, i) => i !== app.editingRowIdx && String(x.Inventar || "").trim() === v);
+            document.getElementById("inv-dup-warn").classList.toggle("visible", Boolean(isDup));
+          };
+          invInput.addEventListener("input", checkDup);
+          checkDup();
+        }
+
+        document.getElementById("drawer-overlay").classList.add("open");
+        document.getElementById("item-drawer").classList.add("open");
+        document.getElementById("item-drawer").setAttribute("aria-hidden", "false");
+        setTimeout(() => {
+          const first = form.querySelector("input, textarea");
+          if (first) first.focus();
+        }, 60);
+      }
+
+      function closeDrawer() {
+        document.getElementById("drawer-overlay").classList.remove("open");
+        document.getElementById("item-drawer").classList.remove("open");
+        document.getElementById("item-drawer").setAttribute("aria-hidden", "true");
+        app.editingRowIdx = null;
+      }
+
+      document.getElementById("item-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const nextItem = {};
+        for (const f of app.schema) {
+          const el = form.elements.namedItem(f.key);
+          if (!el) continue;
+          if (f.type === "currency" || f.type === "number") {
+            nextItem[f.key] = parseLocalizedNumber(el.value);
+          } else {
+            nextItem[f.key] = f.key === "Beschreibung" || f.key === "Kommentar" ? el.value : el.value.trim();
+          }
+        }
+        ensureInternalId(nextItem);
+        pushHistory();
+        if (app.editingRowIdx !== null && app.items[app.editingRowIdx]) {
+          const oldId = itemKey(app.items[app.editingRowIdx]);
+          if (app.selectedIds.has(oldId)) {
+            app.selectedIds.delete(oldId);
+            app.selectedIds.add(itemKey(nextItem));
+          }
+          app.items[app.editingRowIdx] = nextItem;
+          toast(tr("toastSaved"));
+        } else {
+          app.items.unshift(nextItem);
+          toast(tr("toastAdded"));
+        }
+        saveState();
+        closeDrawer();
+        renderAll();
+      });
+
+      /* ============================================================
+         10. FIELDS / COLUMNS MANAGER MODAL
+         ============================================================ */
+      function openFieldsModal() {
+        renderFieldsModalBody();
+        document.getElementById("modal-overlay").classList.add("open");
+        document.getElementById("fields-modal").classList.add("open");
+        document.getElementById("fields-modal").setAttribute("aria-hidden", "false");
+      }
+
+      function closeModals() {
+        document.getElementById("modal-overlay").classList.remove("open");
+        document.querySelectorAll(".modal-wrap").forEach((m) => {
+          m.classList.remove("open");
+          m.setAttribute("aria-hidden", "true");
+        });
+      }
+
+      function renderFieldsModalBody() {
+        const body = document.getElementById("fields-modal-body");
+        body.innerHTML = `
+          <p style="margin:0;font-size:13px;color:var(--inv-text-secondary);">${escapeHtml(tr("fieldsHint"))}</p>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${app.schema.map((f, i) => `
+              <div class="field-row-card" data-fidx="${i}">
+                <input type="checkbox" class="f-vis" ${f.visible ? "checked" : ""} title="Visibile in tabella" />
+                <div>
+                  <input class="input f-lbl-it" style="padding:5px 8px;font-size:12px;" value="${escapeHtml(f.labelIT)}" placeholder="Label IT" />
+                  <div class="key-tag">${escapeHtml(f.key)} • ${escapeHtml(f.type)}</div>
+                </div>
+                <div>
+                  <input class="input f-lbl-de" style="padding:5px 8px;font-size:12px;" value="${escapeHtml(f.labelDE)}" placeholder="Label DE" />
+                </div>
+                <div class="field-extra-actions" style="display:flex;gap:3px;">
+                  <button type="button" class="btn btn-sm btn-icon f-up" ${i === 0 ? "disabled" : ""} title="Su">↑</button>
+                  <button type="button" class="btn btn-sm btn-icon f-dn" ${i === app.schema.length - 1 ? "disabled" : ""} title="Giù">↓</button>
+                  ${f.key !== "__PowerAppsId__" && f.key !== "Inventar"
+                    ? `<button type="button" class="btn btn-sm btn-icon btn-ghost f-del" title="${escapeHtml(tr("delBtn"))}">×</button>`
+                    : `<span style="width:28px;display:inline-block;"></span>`}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="add-field-box">
+            <strong style="font-size:13px;">${escapeHtml(tr("addFieldTitle"))}</strong>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>${escapeHtml(tr("fieldKeyLabel"))}</label>
+                <input class="input" id="new-f-key" placeholder="es. Lieferant / Fornitore" />
+              </div>
+              <div class="field">
+                <label>${escapeHtml(tr("fieldTypeLabel"))}</label>
+                <select class="select" id="new-f-type">
+                  <option value="text">${escapeHtml(tr("typeText"))}</option>
+                  <option value="textarea">${escapeHtml(tr("typeTextarea"))}</option>
+                  <option value="number">${escapeHtml(tr("typeNumber"))}</option>
+                  <option value="currency">${escapeHtml(tr("typeCurrency"))}</option>
+                  <option value="uuid">${escapeHtml(tr("typeUuid"))}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>${escapeHtml(tr("fieldItLabel"))}</label>
+                <input class="input" id="new-f-it" placeholder="es. Fornitore" />
+              </div>
+              <div class="field">
+                <label>${escapeHtml(tr("fieldDeLabel"))}</label>
+                <input class="input" id="new-f-de" placeholder="es. Lieferant" />
+              </div>
+            </div>
+            <div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-field">${escapeHtml(tr("addFieldBtn"))}</button>
+            </div>
+          </div>
+        `;
+
+        body.querySelectorAll(".field-row-card").forEach((card) => {
+          const i = Number(card.dataset.fidx);
+          card.querySelector(".f-vis").onchange = (e) => {
+            app.schema[i].visible = e.target.checked;
+            saveState();
+            renderAll();
+          };
+          card.querySelector(".f-lbl-it").onchange = (e) => {
+            app.schema[i].labelIT = e.target.value.trim() || app.schema[i].key;
+            saveState();
+            renderAll();
+          };
+          card.querySelector(".f-lbl-de").onchange = (e) => {
+            app.schema[i].labelDE = e.target.value.trim() || app.schema[i].key;
+            saveState();
+            renderAll();
+          };
+          card.querySelector(".f-up").onclick = () => {
+            if (i === 0) return;
+            [app.schema[i - 1], app.schema[i]] = [app.schema[i], app.schema[i - 1]];
+            saveState();
+            renderFieldsModalBody();
+            renderAll();
+          };
+          card.querySelector(".f-dn").onclick = () => {
+            if (i >= app.schema.length - 1) return;
+            [app.schema[i], app.schema[i + 1]] = [app.schema[i + 1], app.schema[i]];
+            saveState();
+            renderFieldsModalBody();
+            renderAll();
+          };
+          const del = card.querySelector(".f-del");
+          if (del) {
+            del.onclick = () => {
+              const f = app.schema[i];
+              openConfirm(tr("confirmDeleteField")(f.key), () => {
+                pushHistory();
+                app.schema.splice(i, 1);
+                for (const it of app.items) delete it[f.key];
+                saveState();
+                openFieldsModal();
+                renderAll();
+              });
+            };
+          }
+        });
+
+        document.getElementById("btn-add-field").onclick = () => {
+          const rawKey = document.getElementById("new-f-key").value.trim();
+          const key = rawKey.replace(/\s+/g, "_");
+          if (!key || app.schema.some((f) => f.key.toLowerCase() === key.toLowerCase())) {
+            toast(tr("toastErrKey"));
+            return;
+          }
+          const type = document.getElementById("new-f-type").value;
+          const labelIT = document.getElementById("new-f-it").value.trim() || rawKey;
+          const labelDE = document.getElementById("new-f-de").value.trim() || rawKey;
+          pushHistory();
+          // Insert before __PowerAppsId__ if it's last
+          const paIdx = app.schema.findIndex((f) => f.key === "__PowerAppsId__");
+          const newField = { key, labelIT, labelDE, type, visible: true, core: false };
+          if (paIdx >= 0) app.schema.splice(paIdx, 0, newField);
+          else app.schema.push(newField);
+          for (const it of app.items) it[key] = type === "currency" || type === "number" ? null : "";
+          saveState();
+          renderFieldsModalBody();
+          renderAll();
+          toast(tr("toastFieldAdded")(key));
+        };
+      }
+
+      /* ============================================================
+         11. CONFIRMATION MODAL
+         ============================================================ */
+      function openConfirm(message, onOk) {
+        app.confirmCb = onOk;
+        document.getElementById("confirm-message").textContent = message;
+        document.getElementById("modal-overlay").classList.add("open");
+        document.getElementById("confirm-modal").classList.add("open");
+        document.getElementById("confirm-modal").setAttribute("aria-hidden", "false");
+      }
+
+      /* ============================================================
+         12. PURE-JS ZIP / XLSX EXPORTER (Zero External Dependencies)
+         ============================================================ */
+      const CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function crc32(bytes) {
+        let c = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      }
+
+      function buildZipStore(files) {
+        const enc = new TextEncoder();
+        const locals = [];
+        const centrals = [];
+        let offset = 0;
+
+        for (const f of files) {
+          const nameBytes = enc.encode(f.name);
+          const dataBytes = typeof f.content === "string" ? enc.encode(f.content) : f.content;
+          const crc = crc32(dataBytes);
+          const size = dataBytes.length;
+
+          const lh = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lh.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true); // UTF-8
+          lv.setUint16(8, 0, true); // STORE
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0x5421, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true);
+          lv.setUint32(22, size, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          lh.set(nameBytes, 30);
+          locals.push(lh, dataBytes);
+
+          const ch = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(ch.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0x5421, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          ch.set(nameBytes, 46);
+          centrals.push(ch);
+
+          offset += lh.length + dataBytes.length;
+        }
+
+        const cdSize = centrals.reduce((s, b) => s + b.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, files.length, true);
+        ev.setUint16(10, files.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...locals, ...centrals, eocd], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+      }
+
+      function colToLetters(idx) {
+        let s = "";
+        let n = idx + 1;
+        while (n > 0) {
+          const r = (n - 1) % 26;
+          s = String.fromCharCode(65 + r) + s;
+          n = Math.floor((n - 1) / 26);
+        }
+        return s;
+      }
+
+      function exportXlsx(rows, suffix = "") {
+        const cols = app.schema;
+        const lastCol = colToLetters(cols.length - 1);
+        const lastRow = rows.length + 1;
+        const safeSheet = (app.sheetName || "40.2").replace(/[\\/*?:\[\]]/g, "_").slice(0, 31);
+
+        const colWidthsXml = cols.map((f, i) => {
+          let w = 16;
+          if (f.key === "Beschreibung") w = 48;
+          else if (f.key === "Modell") w = 26;
+          else if (f.key === "Hersteller") w = 22;
+          else if (f.key === "Zimmer") w = 11;
+          else if (f.key === "Inventar") w = 13;
+          else if (f.key === "Preis") w = 14;
+          else if (f.key === "Kommentar") w = 24;
+          else if (f.key === "__PowerAppsId__") w = 38;
+          return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`;
+        }).join("");
+
+        let rowsXml = `<row r="1" ht="22" customHeight="1">` +
+          cols.map((f, c) => `<c r="${colToLetters(c)}1" s="1" t="inlineStr"><is><t>${escapeXml(f.key)}</t></is></c>`).join("") +
+          `</row>`;
+
+        rows.forEach((item, rIdx) => {
+          const rNum = rIdx + 2;
+          const cells = cols.map((f, cIdx) => {
+            const ref = `${colToLetters(cIdx)}${rNum}`;
+            const val = item[f.key];
+            if (val === null || val === undefined || val === "") {
+              return f.type === "currency" ? `<c r="${ref}" s="2"/>` : `<c r="${ref}" s="0"/>`;
+            }
+            if ((f.type === "currency" || f.type === "number") && Number.isFinite(Number(val))) {
+              return `<c r="${ref}" s="${f.type === "currency" ? 2 : 3}"><v>${Number(val)}</v></c>`;
+            }
+            if (f.key === "Inventar" && /^(0|[1-9]\d*)$/.test(String(val))) {
+              return `<c r="${ref}" s="0"><v>${String(val)}</v></c>`;
+            }
+            return `<c r="${ref}" s="${f.type === "textarea" ? 4 : 0}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(val)}</t></is></c>`;
+          }).join("");
+          rowsXml += `<row r="${rNum}">${cells}</row>`;
+        });
+
+        const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <dimension ref="A1:${lastCol}${lastRow}"/>
+  <sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <cols>${colWidthsXml}</cols>
+  <sheetData>${rowsXml}</sheetData>
+  <tableParts count="1"><tablePart r:id="rId1"/></tableParts>
+</worksheet>`;
+
+        const tableXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Tabelle1" displayName="Tabelle1" ref="A1:${lastCol}${lastRow}" totalsRowShown="0">
+  <autoFilter ref="A1:${lastCol}${lastRow}"/>
+  <tableColumns count="${cols.length}">
+    ${cols.map((f, i) => `<tableColumn id="${i + 1}" name="${escapeXml(f.key)}"/>`).join("")}
+  </tableColumns>
+  <tableStyleInfo name="TableStyleLight11" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>
+</table>`;
+
+        const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1">
+    <numFmt numFmtId="164" formatCode="#,##0.00 &quot;€&quot;"/>
+  </numFmts>
+  <fonts count="2">
+    <font><sz val="11"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom><diagonal/></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="5">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+        const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>
+</Types>`;
+
+        const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+        const wbXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="${escapeXml(safeSheet)}" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+        const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+        const sheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/>
+</Relationships>`;
+
+        const blob = buildZipStore([
+          { name: "[Content_Types].xml", content: contentTypes },
+          { name: "_rels/.rels", content: rootRels },
+          { name: "xl/workbook.xml", content: wbXml },
+          { name: "xl/_rels/workbook.xml.rels", content: wbRels },
+          { name: "xl/styles.xml", content: stylesXml },
+          { name: "xl/worksheets/sheet1.xml", content: sheetXml },
+          { name: "xl/worksheets/_rels/sheet1.xml.rels", content: sheetRels },
+          { name: "xl/tables/table1.xml", content: tableXml }
+        ]);
+
+        const filename = `Inventar_${safeSheet.replace(/\./g, "_")}${suffix}_${todayStamp()}.xlsx`;
+        downloadBlob(blob, filename);
+        toast(tr("toastExported")(filename));
+      }
+
+      function exportCsv() {
+        const cols = app.schema;
+        const esc = (v) => {
+          const s = v === null || v === undefined ? "" : String(v);
+          return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const header = cols.map((f) => esc(f.key)).join(";");
+        const body = app.items.map((it) =>
+          cols.map((f) => {
+            const v = it[f.key];
+            if ((f.type === "currency" || f.type === "number") && v !== null && v !== undefined && v !== "") {
+              return esc(String(v).replace(".", ","));
+            }
+            return esc(v);
+          }).join(";")
+        );
+        const csv = "\uFEFF" + [header, ...body].join("\r\n");
+        const filename = `Inventar_${app.sheetName.replace(/\./g, "_")}_${todayStamp()}.csv`;
+        downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), filename);
+        toast(tr("toastExported")(filename));
+      }
+
+      function exportJson() {
+        const payload = JSON.stringify({
+          sheetName: app.sheetName,
+          sourceFile: app.sourceFile,
+          exportedAt: new Date().toISOString(),
+          lang: app.lang,
+          schema: app.schema,
+          items: app.items
+        }, null, 2);
+        const filename = `Inventar_${app.sheetName.replace(/\./g, "_")}_backup_${todayStamp()}.json`;
+        downloadBlob(new Blob([payload], { type: "application/json;charset=utf-8;" }), filename);
+        toast(tr("toastExported")(filename));
+      }
+
+      function exportHtmlSnapshot() {
+        commitInlineEdit();
+        const payload = JSON.stringify({
+          sheetName: app.sheetName,
+          sourceFile: app.sourceFile,
+          embeddedAt: new Date().toISOString(),
+          lang: app.lang,
+          schema: app.schema,
+          items: app.items
+        }, null, 2).replace(/<\//g, "<\\/");
+
+        // Clone current document cleanly without transient UI states
+        const docClone = document.documentElement.cloneNode(true);
+        docClone.querySelectorAll(".open").forEach((el) => el.classList.remove("open"));
+        const toastHost = docClone.querySelector("#toast-host");
+        if (toastHost) toastHost.innerHTML = "";
+        const dataEl = docClone.querySelector("#initial-data");
+        if (dataEl) dataEl.textContent = "\n" + payload + "\n  ";
+
+        const html = "<!DOCTYPE html>\n" + docClone.outerHTML;
+        const filename = `Inventario_${app.sheetName.replace(/\./g, "_")}_${todayStamp()}.html`;
+        downloadBlob(new Blob([html], { type: "text/html;charset=utf-8;" }), filename);
+        toast(tr("toastExported")(filename));
+      }
+
+      /* ============================================================
+         13. PURE-JS .XLSX / .CSV / .JSON IMPORTER
+         ============================================================ */
+      async function readZipEntries(arrayBuffer) {
+        const dv = new DataView(arrayBuffer);
+        const bytes = new Uint8Array(arrayBuffer);
+        const dec = new TextDecoder("utf-8");
+
+        // Locate EOCD
+        let eocdOffset = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+          if (dv.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+        }
+        if (eocdOffset === -1) throw new Error("Invalid ZIP");
+
+        const totalEntries = dv.getUint16(eocdOffset + 10, true);
+        let cdOffset = dv.getUint32(eocdOffset + 16, true);
+        const entries = new Map();
+
+        for (let i = 0; i < totalEntries; i++) {
+          if (dv.getUint32(cdOffset, true) !== 0x02014b50) break;
+          const method = dv.getUint16(cdOffset + 10, true);
+          const compSize = dv.getUint32(cdOffset + 20, true);
+          const nameLen = dv.getUint16(cdOffset + 28, true);
+          const extraLen = dv.getUint16(cdOffset + 30, true);
+          const commentLen = dv.getUint16(cdOffset + 32, true);
+          const localOffset = dv.getUint32(cdOffset + 42, true);
+          const name = dec.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+
+          const lNameLen = dv.getUint16(localOffset + 26, true);
+          const lExtraLen = dv.getUint16(localOffset + 28, true);
+          const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+          const compSlice = bytes.subarray(dataStart, dataStart + compSize);
+
+          entries.set(name, { method, compSlice });
+          cdOffset += 46 + nameLen + extraLen + commentLen;
+        }
+
+        async function readText(path) {
+          const entry = entries.get(path);
+          if (!entry) return null;
+          if (entry.method === 0) return dec.decode(entry.compSlice);
+          if (entry.method === 8) {
+            if (typeof DecompressionStream === "undefined") {
+              throw new Error("DecompressionStream not supported in this browser");
+            }
+            const ds = new DecompressionStream("deflate-raw");
+            const writer = ds.writable.getWriter();
+            writer.write(entry.compSlice);
+            writer.close();
+            const buf = await new Response(ds.readable).arrayBuffer();
+            return dec.decode(buf);
+          }
+          throw new Error("Unsupported ZIP compression");
+        }
+
+        return { entries, readText };
+      }
+
+      async function parseXlsxFile(file) {
+        const buf = await file.arrayBuffer();
+        const zip = await readZipEntries(buf);
+        const parser = new DOMParser();
+
+        // Shared strings
+        const strings = [];
+        const ssXml = await zip.readText("xl/sharedStrings.xml");
+        if (ssXml) {
+          const doc = parser.parseFromString(ssXml, "application/xml");
+          doc.querySelectorAll("si").forEach((si) => {
+            strings.push([...si.querySelectorAll("t")].map((t) => t.textContent || "").join(""));
+          });
+        }
+
+        // First sheet target
+        const wbDoc = parser.parseFromString(await zip.readText("xl/workbook.xml"), "application/xml");
+        const firstSheet = wbDoc.querySelector("sheet");
+        const sheetName = firstSheet ? (firstSheet.getAttribute("name") || "40.2") : "40.2";
+        const rid = firstSheet ? (firstSheet.getAttribute("r:id") || firstSheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")) : null;
+
+        let target = "xl/worksheets/sheet1.xml";
+        const relsText = await zip.readText("xl/_rels/workbook.xml.rels");
+        if (relsText && rid) {
+          const rDoc = parser.parseFromString(relsText, "application/xml");
+          rDoc.querySelectorAll("Relationship").forEach((el) => {
+            if (el.getAttribute("Id") === rid) {
+              const t = el.getAttribute("Target") || "";
+              target = t.startsWith("/") ? t.slice(1) : (t.startsWith("xl/") ? t : "xl/" + t);
+            }
+          });
+        }
+
+        const wsDoc = parser.parseFromString(await zip.readText(target), "application/xml");
+        const colIdxFromRef = (ref) => {
+          const letters = (ref || "").replace(/\d+/g, "");
+          let n = 0;
+          for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+          return n - 1;
+        };
+
+        const rawRows = [];
+        wsDoc.querySelectorAll("sheetData > row").forEach((row) => {
+          const arr = [];
+          row.querySelectorAll("c").forEach((c) => {
+            const idx = colIdxFromRef(c.getAttribute("r"));
+            const t = c.getAttribute("t") || "";
+            const v = c.querySelector("v");
+            let val = "";
+            if (t === "s" && v) val = strings[Number(v.textContent)] ?? "";
+            else if (t === "inlineStr") val = [...c.querySelectorAll("is t")].map((x) => x.textContent || "").join("");
+            else if (v) val = v.textContent ?? "";
+            arr[idx] = val;
+          });
+          if (arr.some((x) => x !== undefined && String(x).trim() !== "")) rawRows.push(arr);
+        });
+
+        if (rawRows.length < 1) throw new Error("Empty sheet");
+        const headers = rawRows[0].map((h, i) => String(h ?? "").trim() || `Col${i + 1}`);
+        const items = rawRows.slice(1).map((arr) => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            const v = arr[i] ?? "";
+            if (h === "Preis" || /preis|prezzo|price|costo/i.test(h)) {
+              obj[h] = parseLocalizedNumber(v);
+            } else {
+              obj[h] = String(v);
+            }
+          });
+          return ensureInternalId(obj);
+        });
+
+        return { sourceFile: file.name, sheetName, headers, items, schema: null };
+      }
+
+      function parseCsvText(text, filename) {
+        const clean = text.replace(/^\uFEFF/, "");
+        const firstLine = clean.split(/\r?\n/)[0] || "";
+        const delim = (firstLine.split(";").length >= firstLine.split(",").length) ? ";" : ",";
+        const rows = [];
+        let cur = [], field = "", inQ = false;
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          if (inQ) {
+            if (ch === '"' && clean[i + 1] === '"') { field += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else field += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === delim) { cur.push(field); field = ""; }
+            else if (ch === "\n") { cur.push(field); rows.push(cur); cur = []; field = ""; }
+            else if (ch !== "\r") field += ch;
+          }
+        }
+        if (field || cur.length) { cur.push(field); rows.push(cur); }
+        const nonEmpty = rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+        if (nonEmpty.length < 1) throw new Error("Empty CSV");
+        const headers = nonEmpty[0].map((h, i) => String(h || "").trim() || `Col${i + 1}`);
+        const items = nonEmpty.slice(1).map((r) => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            const v = r[i] ?? "";
+            obj[h] = (h === "Preis" || /preis|prezzo|price/i.test(h)) ? parseLocalizedNumber(v) : String(v);
+          });
+          return ensureInternalId(obj);
+        });
+        return { sourceFile: filename, sheetName: app.sheetName, headers, items, schema: null };
+      }
+
+      async function handleImportFile(file) {
+        if (!file) return;
+        try {
+          const lower = file.name.toLowerCase();
+          let data;
+          if (lower.endsWith(".xlsx")) {
+            data = await parseXlsxFile(file);
+          } else if (lower.endsWith(".csv")) {
+            data = parseCsvText(await file.text(), file.name);
+          } else if (lower.endsWith(".json")) {
+            const parsed = JSON.parse(await file.text());
+            const items = Array.isArray(parsed) ? parsed : (parsed.items || []);
+            const headers = parsed.schema ? parsed.schema.map((f) => f.key) : Object.keys(items[0] || {});
+            data = {
+              sourceFile: file.name,
+              sheetName: parsed.sheetName || app.sheetName,
+              headers,
+              items: items.map((x) => ensureInternalId(clone(x))),
+              schema: parsed.schema || null
+            };
+          } else {
+            throw new Error("Unsupported");
+          }
+          app.pendingImport = data;
+          document.getElementById("import-modal-body").innerHTML = `
+            <p style="margin:0;"><strong>${escapeHtml(data.sourceFile)}</strong></p>
+            <p style="margin:0;color:var(--inv-text-secondary);font-size:13px;">
+              ${app.lang === "de"
+                ? `Gefunden: <strong>${data.items.length}</strong> Einträge, <strong>${data.headers.length}</strong> Spalten (${escapeHtml(data.headers.join(", "))}).`
+                : `Trovati: <strong>${data.items.length}</strong> articoli, <strong>${data.headers.length}</strong> colonne (${escapeHtml(data.headers.join(", "))}).`}
+            </p>
+          `;
+          document.getElementById("modal-overlay").classList.add("open");
+          document.getElementById("import-modal").classList.add("open");
+          document.getElementById("import-modal").setAttribute("aria-hidden", "false");
+        } catch (err) {
+          console.error(err);
+          toast(tr("toastErrImport"));
+        }
+      }
+
+      function applyImport(mode) {
+        const data = app.pendingImport;
+        if (!data) return;
+        pushHistory();
+
+        if (data.schema && mode === "replace") {
+          app.schema = clone(data.schema);
+        } else {
+          // Ensure any new headers exist in schema
+          for (const h of data.headers) {
+            if (!app.schema.some((f) => f.key === h)) {
+              const paIdx = app.schema.findIndex((f) => f.key === "__PowerAppsId__");
+              const nf = { key: h, labelIT: h, labelDE: h, type: /preis|prezzo|price/i.test(h) ? "currency" : "text", visible: h !== "__PowerAppsId__", core: false };
+              if (paIdx >= 0) app.schema.splice(paIdx, 0, nf);
+              else app.schema.push(nf);
+            }
+          }
+        }
+
+        if (mode === "replace") {
+          app.items = data.items;
+          app.sourceFile = data.sourceFile;
+          if (data.sheetName) app.sheetName = data.sheetName;
+          app.selectedIds.clear();
+        } else {
+          // Merge by __PowerAppsId__ or Inventar
+          const byId = new Map(app.items.map((x, i) => [x.__PowerAppsId__, i]));
+          const byInv = new Map(app.items.map((x, i) => [String(x.Inventar || "").trim(), i]));
+          for (const incoming of data.items) {
+            const inv = String(incoming.Inventar || "").trim();
+            if (incoming.__PowerAppsId__ && byId.has(incoming.__PowerAppsId__)) {
+              app.items[byId.get(incoming.__PowerAppsId__)] = { ...app.items[byId.get(incoming.__PowerAppsId__)], ...incoming };
+            } else if (inv && byInv.has(inv)) {
+              app.items[byInv.get(inv)] = { ...app.items[byInv.get(inv)], ...incoming };
+            } else {
+              app.items.push(incoming);
+            }
+          }
+        }
+
+        app.pendingImport = null;
+        closeModals();
+        saveState();
+        renderAll();
+        toast(tr("toastImported")(data.items.length));
+      }
+
+      /* ============================================================
+         14. EVENT WIRING
+         ============================================================ */
+      // Language switch
+      document.getElementById("lang-it").onclick = () => { app.lang = "it"; saveState(); renderAll(); };
+      document.getElementById("lang-de").onclick = () => { app.lang = "de"; saveState(); renderAll(); };
+
+      // Theme toggle
+      document.getElementById("btn-theme").onclick = () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        localStorage.setItem(THEME_KEY, next);
+        applyTheme(next);
+      };
+
+      // Undo / Redo
+      document.getElementById("btn-undo").onclick = undo;
+      document.getElementById("btn-redo").onclick = redo;
+
+      // Fields modal
+      document.getElementById("btn-fields").onclick = openFieldsModal;
+      document.getElementById("fields-close").onclick = closeModals;
+      document.getElementById("fields-done").onclick = closeModals;
+
+      // Confirm modal
+      document.getElementById("confirm-close").onclick = closeModals;
+      document.getElementById("confirm-cancel").onclick = closeModals;
+      document.getElementById("confirm-ok").onclick = () => {
+        const cb = app.confirmCb;
+        app.confirmCb = null;
+        closeModals();
+        if (cb) cb();
+      };
+
+      // Import modal
+      document.getElementById("import-close").onclick = () => { app.pendingImport = null; closeModals(); };
+      document.getElementById("import-cancel").onclick = () => { app.pendingImport = null; closeModals(); };
+      document.getElementById("import-merge").onclick = () => applyImport("merge");
+      document.getElementById("import-replace").onclick = () => applyImport("replace");
+      document.getElementById("modal-overlay").onclick = () => { app.pendingImport = null; closeModals(); };
+
+      // Data dropdown
+      const dataDropdown = document.getElementById("data-dropdown");
+      document.getElementById("btn-data-menu").onclick = (e) => {
+        e.stopPropagation();
+        const open = dataDropdown.classList.toggle("open");
+        e.currentTarget.setAttribute("aria-expanded", String(open));
+      };
+      document.addEventListener("click", (e) => {
+        if (!dataDropdown.contains(e.target)) {
+          dataDropdown.classList.remove("open");
+          document.getElementById("btn-data-menu").setAttribute("aria-expanded", "false");
+        }
+      });
+
+      document.getElementById("act-export-xlsx").onclick = () => { dataDropdown.classList.remove("open"); exportXlsx(app.items); };
+      document.getElementById("act-export-csv").onclick = () => { dataDropdown.classList.remove("open"); exportCsv(); };
+      document.getElementById("act-export-json").onclick = () => { dataDropdown.classList.remove("open"); exportJson(); };
+      document.getElementById("act-export-html").onclick = () => { dataDropdown.classList.remove("open"); exportHtmlSnapshot(); };
+      document.getElementById("act-print").onclick = () => { dataDropdown.classList.remove("open"); updatePrintMeta(); setTimeout(() => window.print(), 60); };
+      document.getElementById("act-import-file").onclick = () => { dataDropdown.classList.remove("open"); document.getElementById("import-input").click(); };
+      document.getElementById("import-input").onchange = (e) => {
+        const f = e.target.files[0];
+        e.target.value = "";
+        handleImportFile(f);
+      };
+      document.getElementById("act-reset-original").onclick = () => {
+        dataDropdown.classList.remove("open");
+        openConfirm(tr("confirmReset"), () => {
+          pushHistory();
+          app.sheetName = embeddedRaw.sheetName;
+          app.sourceFile = embeddedRaw.sourceFile;
+          app.schema = clone(embeddedRaw.schema);
+          app.items = clone(embeddedRaw.items);
+          app.selectedIds.clear();
+          saveState();
+          renderAll();
+          toast(tr("toastReset"));
+        });
+      };
+
+      // New Item
+      document.getElementById("btn-new-item").onclick = () => openDrawer("new");
+
+      // Drawer actions
+      document.getElementById("drawer-overlay").onclick = closeDrawer;
+      document.getElementById("drawer-close").onclick = closeDrawer;
+      document.getElementById("drawer-cancel").onclick = closeDrawer;
+      document.getElementById("drawer-delete").onclick = () => {
+        const idx = app.editingRowIdx;
+        if (idx === null || !app.items[idx]) return;
+        const item = app.items[idx];
+        openConfirm(tr("confirmDeleteItem")(item.Inventar), () => {
+          pushHistory();
+          app.selectedIds.delete(itemKey(item));
+          app.items.splice(idx, 1);
+          saveState();
+          closeDrawer();
+          renderAll();
+          toast(tr("toastDeleted")(1));
+        });
+      };
+      document.getElementById("drawer-duplicate").onclick = () => {
+        const idx = app.editingRowIdx;
+        if (idx === null || !app.items[idx]) return;
+        pushHistory();
+        const copy = clone(app.items[idx]);
+        copy.__PowerAppsId__ = uuid();
+        app.items.splice(idx + 1, 0, copy);
+        saveState();
+        openDrawer("edit", idx + 1);
+        renderAll();
+        toast(tr("toastDuplicated"));
+      };
+
+      // Tabs
+      function switchTab(tab) {
+        commitInlineEdit();
+        app.activeTab = tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b.dataset.tab === tab;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+        document.getElementById(`panel-${tab}`).classList.add("active");
+        document.getElementById("filter-toolbar").style.display = tab === "summary" ? "none" : "flex";
+        document.getElementById("inline-hint").style.visibility = tab === "table" ? "visible" : "hidden";
+      }
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.onclick = () => switchTab(b.dataset.tab);
+      });
+
+      // KPI shortcuts
+      document.getElementById("kpi-total-card").onclick = () => { resetFilters(); switchTab("table"); };
+      document.getElementById("kpi-rooms-card").onclick = () => switchTab("rooms");
+      document.getElementById("kpi-alerts-card").onclick = () => {
+        resetFilters();
+        app.quickChip = app.items.some(hasMissingPrice) ? "noPrice" : "comments";
+        switchTab("table");
+        renderAll();
+      };
+
+      // Filters
+      const searchInput = document.getElementById("search-input");
+      searchInput.addEventListener("input", () => {
+        app.search = searchInput.value;
+        renderAll();
+      });
+      document.getElementById("search-clear").onclick = () => {
+        app.search = "";
+        searchInput.value = "";
+        renderAll();
+        searchInput.focus();
+      };
+      document.getElementById("filter-room").onchange = (e) => { app.filterRoom = e.target.value; renderAll(); };
+      document.getElementById("filter-condition").onchange = (e) => { app.filterCondition = e.target.value; renderAll(); };
+      document.getElementById("filter-manufacturer").onchange = (e) => { app.filterManufacturer = e.target.value; renderAll(); };
+
+      function resetFilters() {
+        app.search = "";
+        searchInput.value = "";
+        app.filterRoom = "";
+        app.filterCondition = "";
+        app.filterManufacturer = "";
+        app.quickChip = "all";
+        renderAll();
+      }
+      document.getElementById("btn-clear-filters").onclick = resetFilters;
+      document.getElementById("empty-reset-btn").onclick = resetFilters;
+      document.getElementById("rooms-reset-btn").onclick = resetFilters;
+
+      document.getElementById("btn-mobile-filters").onclick = () => {
+        document.getElementById("filter-dropdowns").classList.toggle("mobile-collapsed");
+      };
+
+      document.getElementById("quick-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-chip]");
+        if (!btn) return;
+        app.quickChip = btn.dataset.chip;
+        renderAll();
+      });
+
+      // Bulk actions
+      document.getElementById("bulk-deselect").onclick = () => { app.selectedIds.clear(); renderAll(); };
+      document.getElementById("bulk-move-room").onclick = () => {
+        const target = document.getElementById("bulk-room-select").value;
+        if (!target || !app.selectedIds.size) return;
+        pushHistory();
+        let count = 0;
+        for (const it of app.items) {
+          if (app.selectedIds.has(itemKey(it))) { it.Zimmer = target; count++; }
+        }
+        saveState();
+        renderAll();
+        toast(tr("toastMoved")(count, target));
+      };
+      document.getElementById("bulk-set-cond").onclick = () => {
+        const target = document.getElementById("bulk-cond-select").value;
+        if (!target || !app.selectedIds.size) return;
+        pushHistory();
+        let count = 0;
+        for (const it of app.items) {
+          if (app.selectedIds.has(itemKey(it))) { it.Zustand = target; count++; }
+        }
+        saveState();
+        renderAll();
+        toast(tr("toastCond")(count, target));
+      };
+      document.getElementById("bulk-export-xlsx").onclick = () => {
+        const sel = app.items.filter((x) => app.selectedIds.has(itemKey(x)));
+        if (sel.length) exportXlsx(sel, "_selezione");
+      };
+      document.getElementById("bulk-delete").onclick = () => {
+        const n = app.selectedIds.size;
+        if (!n) return;
+        openConfirm(tr("confirmDeleteBulk")(n), () => {
+          pushHistory();
+          app.items = app.items.filter((x) => !app.selectedIds.has(itemKey(x)));
+          app.selectedIds.clear();
+          saveState();
+          renderAll();
+          toast(tr("toastDeleted")(n));
+        });
+      };
+
+      // Table delegation (sort, select, inline edit, row buttons)
+      document.getElementById("table-head").addEventListener("click", (e) => {
+        if (e.target.id === "check-all") {
+          const filtered = getFilteredItems();
+          if (e.target.checked) filtered.forEach((x) => app.selectedIds.add(itemKey(x)));
+          else filtered.forEach((x) => app.selectedIds.delete(itemKey(x)));
+          renderAll();
+          return;
+        }
+        const th = e.target.closest("th[data-sort]");
+        if (!th) return;
+        commitInlineEdit();
+        const key = th.dataset.sort;
+        if (app.sortKey === key) app.sortDir = app.sortDir === "asc" ? "desc" : "asc";
+        else { app.sortKey = key; app.sortDir = "asc"; }
+        renderAll();
+      });
+
+      document.getElementById("table-body").addEventListener("click", (e) => {
+        const chk = e.target.closest(".row-check");
+        if (chk) {
+          const id = chk.dataset.id;
+          if (chk.checked) app.selectedIds.add(id);
+          else app.selectedIds.delete(id);
+          renderBulkBar();
+          chk.closest("tr").classList.toggle("selected", chk.checked);
+          return;
+        }
+        const editBtn = e.target.closest(".act-edit");
+        if (editBtn) {
+          const idx = app.items.findIndex((x) => itemKey(x) === editBtn.dataset.id);
+          if (idx >= 0) openDrawer("edit", idx);
+          return;
+        }
+        const dupBtn = e.target.closest(".act-dup");
+        if (dupBtn) {
+          const idx = app.items.findIndex((x) => itemKey(x) === dupBtn.dataset.id);
+          if (idx >= 0) {
+            pushHistory();
+            const copy = clone(app.items[idx]);
+            copy.__PowerAppsId__ = uuid();
+            app.items.splice(idx + 1, 0, copy);
+            saveState();
+            renderAll();
+            toast(tr("toastDuplicated"));
+          }
+          return;
+        }
+        const delBtn = e.target.closest(".act-del");
+        if (delBtn) {
+          const idx = app.items.findIndex((x) => itemKey(x) === delBtn.dataset.id);
+          if (idx >= 0) {
+            const item = app.items[idx];
+            openConfirm(tr("confirmDeleteItem")(item.Inventar), () => {
+              pushHistory();
+              app.selectedIds.delete(itemKey(item));
+              app.items.splice(idx, 1);
+              saveState();
+              renderAll();
+              toast(tr("toastDeleted")(1));
+            });
+          }
+          return;
+        }
+        const td = e.target.closest("td.editable");
+        if (td && !td.classList.contains("editing")) {
+          startInlineEdit(td);
+        }
+      });
+
+      // Rooms view delegation
+      document.getElementById("rooms-grid").addEventListener("click", (e) => {
+        const itemEl = e.target.closest("[data-edit-id]");
+        if (itemEl) {
+          const idx = app.items.findIndex((x) => itemKey(x) === itemEl.dataset.editId);
+          if (idx >= 0) openDrawer("edit", idx);
+          return;
+        }
+        const openRoom = e.target.closest("[data-open-room]");
+        if (openRoom) {
+          app.filterRoom = openRoom.dataset.openRoom;
+          switchTab("table");
+          renderAll();
+          return;
+        }
+        const addRoom = e.target.closest("[data-add-room]");
+        if (addRoom) {
+          openDrawer("new", { Zimmer: addRoom.dataset.addRoom });
+        }
+      });
+
+      // Summary view delegation
+      document.getElementById("summary-grid").addEventListener("click", (e) => {
+        const jr = e.target.closest("[data-jump-room]");
+        if (jr) { resetFilters(); app.filterRoom = jr.dataset.jumpRoom; switchTab("table"); renderAll(); return; }
+        const jc = e.target.closest("[data-jump-cond]");
+        if (jc) { resetFilters(); app.filterCondition = jc.dataset.jumpCond; switchTab("table"); renderAll(); return; }
+        const jm = e.target.closest("[data-jump-mfg]");
+        if (jm) { resetFilters(); app.filterManufacturer = jm.dataset.jumpMfg; switchTab("table"); renderAll(); return; }
+        const ae = e.target.closest("[data-audit-edit]");
+        if (ae) {
+          const idx = app.items.findIndex((x) => itemKey(x) === ae.dataset.auditEdit);
+          if (idx >= 0) openDrawer("edit", idx);
+          return;
+        }
+        const as = e.target.closest("[data-audit-search]");
+        if (as) { resetFilters(); app.search = as.dataset.auditSearch; searchInput.value = as.dataset.auditSearch; switchTab("table"); renderAll(); }
+      });
+
+      // Global keyboard shortcuts
+      document.addEventListener("keydown", (e) => {
+        const isEditingInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !isEditingInput) {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !isEditingInput) {
+          e.preventDefault();
+          redo();
+        } else if (e.key === "/" && !isEditingInput && app.activeTab !== "summary") {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === "Escape") {
+          closeDrawer();
+          closeModals();
+          dataDropdown.classList.remove("open");
+        }
+      });
+
+      // Init!
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
